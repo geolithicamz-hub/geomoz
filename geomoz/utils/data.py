@@ -159,14 +159,10 @@ def list_available_files(repo_id: str = "geolithicamz/geomoz-data") -> list:
         return gpkg_files
 
     except Exception:
-        # Fallback to known files
-        return [
-            "province_2017.gpkg",
-            "district_2017.gpkg",
-            "adminpost_2017.gpkg",
-            "village_2017.gpkg",
-            "geology_2006.gpkg"
-        ]
+        # Fallback to registered catalog files
+        from ..catalog import get_catalog
+
+        return get_catalog()["filename"].tolist()
 
 
 def clear_cache() -> None:

@@ -97,3 +97,24 @@ def test_plot_helpers_render_without_error():
     from geomoz.plot_utils import quick_map
     ax2 = quick_map(geomoz.read_province(), column="Provincia", show=False)
     assert ax2 is not None
+
+
+def test_read_tier1_hosted_datasets():
+    """All six Tier-1 multi-domain layers must download cleanly from Hugging Face."""
+    expected_min_rows = {
+        "basins": 50,
+        "rivers": 6000,
+        "soils": 2500,
+        "protected_areas": 30,
+        "health": 1500,
+        "schools": 9000,
+    }
+    for name, min_rows in expected_min_rows.items():
+        gdf = geomoz.read(name)
+        assert len(gdf) >= min_rows, f"{name} returned too few rows: {len(gdf)}"
+        assert gdf.crs.to_epsg() == 4326
+        assert gdf.geometry.is_valid.all(), f"{name} contains invalid geometries"
+
+    # Province attribute filter & spatial clip
+    assert len(geomoz.read("health", province="Zambézia")) > 200
+    assert len(geomoz.read("basins", province="Zambézia")) >= 10
