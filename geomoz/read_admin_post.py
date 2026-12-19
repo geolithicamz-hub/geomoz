@@ -1,116 +1,107 @@
 """
-Read administrative post data for Mozambique
+Read administrative post boundary data for Mozambique.
 """
 
-import geopandas as gpd
 from typing import Optional, Union
 
+import geopandas as gpd
+
+from .read_province import _match_code
 from .utils.data import get_data_path
+
+_AVAILABLE_YEARS = (2017,)
 
 
 def read_admin_post(
     code_admin_post: Union[str, int] = "all",
-    name_admin_post: str = None,
+    name_admin_post: Optional[str] = None,
     year: int = 2017,
     simplified: bool = True,
-    verbose: bool = False
+    simplify_tolerance: Optional[float] = None,
+    verbose: bool = False,
 ) -> gpd.GeoDataFrame:
-    """
-    Download shapefiles of Mozambican administrative posts as geopandas objects.
+    """Download and load Mozambican administrative posts as a GeoDataFrame.
 
-    Data using Geodetic reference system "WGS 84" and CRS EPSG:4326
-    Data is automatically downloaded from Hugging Face and cached locally.
+    Data use the WGS 84 geodetic reference system (``EPSG:4326``), are
+    automatically downloaded from Hugging Face, and are cached locally.
 
     Parameters
     ----------
     code_admin_post : str or int, optional
-        The code of an administrative post.
-        If code_admin_post="all", all administrative posts will be loaded (Default).
+        Administrative post code. Use ``"all"`` (default) to load all 459 posts.
     name_admin_post : str, optional
-        The name of an administrative post. Use this instead of code_admin_post
-        to search by name. Case insensitive.
+        Administrative post name. Case-insensitive. Mutually exclusive with
+        ``code_admin_post``.
     year : int, optional
-        Year of the data. Default is 2017.
+        Reference year of the dataset. Available years: ``2017`` (default).
     simplified : bool, optional
-        Whether to use simplified boundaries. Default is True.
+        Retained for ``geobr`` API compatibility. Pass ``simplify_tolerance``
+        for on-the-fly topology-preserving simplification.
+    simplify_tolerance : float, optional
+        Optional geometry simplification tolerance in CRS units (degrees).
     verbose : bool, optional
-        Whether to print progress information. Default is False.
+        Print progress diagnostics. Default ``False``.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        Geodataframe containing administrative post data with columns:
-        - CodPosto: Administrative post code
-        - Posto: Administrative post name
-        - CodDist: District code
-        - Distrito: District name
-        - CodProv: Province code
-        - Provincia: Province name
-        - geometry: Polygon geometries
-
-    Examples
-    --------
-    >>> from geomoz import read_admin_post
-    >>>
-    >>> # Load all administrative posts
-    >>> admin_posts = read_admin_post()
-    >>>
-    >>> # Load specific administrative post by code
-    >>> posto = read_admin_post(code_admin_post="01")
-    >>>
-    >>> # Load specific administrative post by name
-    >>> posto = read_admin_post(name_admin_post="Cidade de Lichinga")
-    >>>
-    >>> # Load with verbose output
-    >>> admin_posts = read_admin_post(verbose=True)
+    geopandas.GeoDataFrame
+        Administrative post boundaries with columns ``CodPosto``, ``Posto``,
+        ``CodDist``, ``Distrito``, ``CodProv``, ``Provincia``, and ``geometry``.
     """
-
-    # Validate input parameters
     if code_admin_post != "all" and name_admin_post is not None:
-        raise ValueError("Cannot specify both code_admin_post and name_admin_post. Use one or the other.")
+        raise ValueError(
+            "Cannot specify both code_admin_post and name_admin_post. "
+            "Use one or the other."
+        )
 
-    # Get data path from Hugging Face
-    filename = "adminpost_2017.gpkg"
+    if year not in _AVAILABLE_YEARS:
+        raise ValueError(
+            f"Year {year} is not available for administrative post data. "
+            f"Available years: {list(_AVAILABLE_YEARS)}"
+        )
+
+    if simplify_tolerance is not None and simplify_tolerance <= 0:
+        raise ValueError("simplify_tolerance must be a positive number.")
+
+    filename = f"adminpost_{year}.gpkg"
 
     if verbose:
         print(f"Loading administrative post data from Hugging Face: {filename}")
 
     try:
-        # Download and load data from Hugging Face
         data_path = get_data_path(filename)
-
         if verbose:
             print(f"Data loaded from: {data_path}")
-
         gdf = gpd.read_file(data_path)
+    except Exception as exc:
+        raise RuntimeError(f"Failed to load administrative post data: {exc}") from exc
 
-    except Exception as e:
-        raise RuntimeError(f"Failed to load administrative post data: {str(e)}")
-
-    # Apply filters
     if code_admin_post != "all":
-        # Filter by code
-        if isinstance(code_admin_post, str):
-            code_admin_post = code_admin_post.zfill(2)  # Ensure 2-digit format
-
-        gdf = gdf[gdf['CodPosto'] == str(code_admin_post)]
-
+        gdf = gdf[_match_code(gdf["CodPosto"], code_admin_post, pad=2)]
         if verbose:
             print(f"Filtered to administrative post code: {code_admin_post}")
-
     elif name_admin_post is not None:
-        # Filter by name (case insensitive)
-        mask = gdf['Posto'].str.lower() == name_admin_post.lower()
+        mask = gdf["Posto"].astype(str).str.lower() == name_admin_post.lower()
         gdf = gdf[mask]
-
         if verbose:
             print(f"Filtered to administrative post name: {name_admin_post}")
 
-    # Validate results
     if len(gdf) == 0:
         if code_admin_post != "all":
-            raise ValueError(f"No administrative post found with code: {code_admin_post}")
-        elif name_admin_post is not None:
-            raise ValueError(f"No administrative post found with name: {name_admin_post}")
+            raise ValueError(
+                f"No administrative post found with code: {code_admin_post}"
+            )
+        if name_admin_post is not None:
+            raise ValueError(
+                f"No administrative post found with name: {name_admin_post}"
+            )
 
-    return gdf.reset_index(drop=True)
+    gdf = gdf.reset_index(drop=True)
+
+    if simplify_tolerance is not None:
+        gdf = gdf.copy()
+        gdf["geometry"] = gdf.geometry.simplify(
+            simplify_tolerance, preserve_topology=True
+        )
+
+    return gdf

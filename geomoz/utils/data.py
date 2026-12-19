@@ -2,8 +2,13 @@
 Data utilities for GeoMoz - Hugging Face integration
 """
 
+import hashlib
+import os
+from typing import Optional
 import warnings
 from pathlib import Path
+
+from ..catalog import DEFAULT_DATA_REVISION, get_catalog
 
 try:
     from huggingface_hub import hf_hub_download
@@ -16,47 +21,90 @@ except ImportError:
     )
 
 
-# Cache directory for GeoMoz data
+def get_cache_dir() -> Path:
+    """Return the active GeoMoz cache directory.
+
+    Honors the ``GEOMOZ_CACHE_DIR`` environment variable when set,
+    otherwise defaults to ``~/.cache/geomoz``.
+    """
+    env_dir = os.environ.get("GEOMOZ_CACHE_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser()
+    return CACHE_DIR
+
+
+# Default cache directory for GeoMoz data
 CACHE_DIR = Path.home() / ".cache" / "geomoz"
 
 
-def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> str:
-    """
-    Get data path from Hugging Face with automatic download and caching
+def compute_sha256(file_path: Path) -> str:
+    """Compute the SHA-256 hex digest of a local file."""
+    hasher = hashlib.sha256()
+    with open(file_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
 
-    This function downloads geospatial data from Hugging Face datasets
-    and caches them locally for future use.
+
+def verify_checksum(file_path: Path, filename: str) -> bool:
+    """Verify a downloaded GeoPackage against its registered SHA-256 digest.
+
+    Returns True when no reference hash is registered or when the digest matches.
+    Raises ``RuntimeError`` if a registered digest does not match.
+    """
+    catalog = get_catalog()
+    matched = catalog[catalog["filename"] == filename]
+    if len(matched) == 0:
+        return True
+    expected = matched.iloc[0].get("sha256")
+    if not expected:
+        return True
+    actual = compute_sha256(Path(file_path))
+    if actual.lower() != str(expected).lower():
+        raise RuntimeError(
+            f"SHA-256 checksum mismatch for '{filename}': "
+            f"expected {expected}, got {actual}."
+        )
+    return True
+
+
+def get_data_path(
+    filename: str,
+    repo_id: str = "geolithicamz/geomoz-data",
+    revision: Optional[str] = DEFAULT_DATA_REVISION,
+    force_download: bool = False,
+    verify: bool = True,
+) -> str:
+    """
+    Get data path from Hugging Face with pinned revision, SHA-256 verification,
+    and offline-first cache reuse.
+
+    On first access, the dataset is downloaded from a pinned commit of the
+    Hugging Face repository (``DEFAULT_DATA_REVISION``) and cached under
+    ``~/.cache/geomoz`` (or ``GEOMOZ_CACHE_DIR``). Subsequent calls resolve
+    directly from the local cache with zero network requests unless
+    ``force_download=True``.
 
     Parameters
     ----------
     filename : str
         Name of the file to download (e.g., "province_2017.gpkg")
     repo_id : str, optional
-        Hugging Face repository ID. Default is "geolithicamz/geomoz-data"
+        Hugging Face repository ID. Default is "geolithicamz/geomoz-data".
+    revision : str, optional
+        Pinned git commit SHA or branch on Hugging Face for reproducible reads.
+        Defaults to ``DEFAULT_DATA_REVISION``.
+    force_download : bool, optional
+        If True, bypass the local cache and re-download from Hugging Face.
+        Default is False.
+    verify : bool, optional
+        If True and ``revision == DEFAULT_DATA_REVISION``, verify the file's
+        SHA-256 checksum against the registered catalog digest. Default True.
 
     Returns
     -------
     str
-        Local path to the downloaded file
-
-    Raises
-    ------
-    ImportError
-        If huggingface_hub is not installed
-    FileNotFoundError
-        If the file cannot be downloaded from Hugging Face
-
-    Examples
-    --------
-    >>> from geomoz.utils.data import get_data_path
-    >>>
-    >>> # Get path to province data
-    >>> province_path = get_data_path("province_2017.gpkg")
-    >>> print(f"Province data: {province_path}")
-    >>>
-    >>> # Get path to geology data
-    >>> geology_path = get_data_path("geology_2006.gpkg")
-    >>> print(f"Geology data: {geology_path}")
+        Local path to the cached or downloaded file
     """
     if not HF_AVAILABLE:
         raise ImportError(
@@ -64,19 +112,38 @@ def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> s
             "Install with: pip install huggingface_hub"
         )
 
-    try:
-        # Create cache directory if it doesn't exist
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_dir = get_cache_dir()
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
-        # Download file from Hugging Face (downloads are resumed by default
-        # in recent huggingface_hub versions; the explicit flag was removed
-        # because it is deprecated).
+    # Cache-first lookup: zero network round-trip and full offline support
+    # once a dataset has been downloaded at least once.
+    if not force_download:
+        try:
+            local_path = hf_hub_download(
+                repo_id=repo_id,
+                filename=filename,
+                repo_type="dataset",
+                revision=revision,
+                cache_dir=cache_dir,
+                local_files_only=True,
+            )
+            if verify and revision == DEFAULT_DATA_REVISION:
+                verify_checksum(Path(local_path), filename)
+            return local_path
+        except Exception:
+            pass
+
+    try:
         file_path = hf_hub_download(
             repo_id=repo_id,
             filename=filename,
             repo_type="dataset",
-            cache_dir=CACHE_DIR,
+            revision=revision,
+            cache_dir=cache_dir,
+            force_download=force_download,
         )
+        if verify and revision == DEFAULT_DATA_REVISION:
+            verify_checksum(Path(file_path), filename)
     except Exception as e:
         # Fallback robusto com mensagem clara
         error_msg = f"""
@@ -145,14 +212,10 @@ def list_available_files(repo_id: str = "geolithicamz/geomoz-data") -> list:
         return gpkg_files
 
     except Exception:
-        # Fallback to known files
-        return [
-            "province_2017.gpkg",
-            "district_2017.gpkg",
-            "adminpost_2017.gpkg",
-            "village_2017.gpkg",
-            "geology_2006.gpkg"
-        ]
+        # Fallback to registered catalog files
+        from ..catalog import get_catalog
+
+        return get_catalog()["filename"].tolist()
 
 
 def clear_cache() -> None:
@@ -169,10 +232,11 @@ def clear_cache() -> None:
     >>> print("Cache cleared")
     """
     try:
-        if CACHE_DIR.exists():
+        cache_dir = get_cache_dir()
+        if cache_dir.exists():
             import shutil
-            shutil.rmtree(CACHE_DIR)
-            print(f"GeoMoz cache cleared: {CACHE_DIR}")
+            shutil.rmtree(cache_dir)
+            print(f"GeoMoz cache cleared: {cache_dir}")
         else:
             print("No cache directory found")
     except Exception as e:
@@ -195,23 +259,23 @@ def get_cache_info() -> dict:
     >>> print(f"Cache size: {info['size_mb']:.2f} MB")
     >>> print(f"Cached files: {info['file_count']}")
     """
+    cache_dir = get_cache_dir()
     info = {
-        'cache_dir': str(CACHE_DIR),
-        'exists': CACHE_DIR.exists(),
+        'cache_dir': str(cache_dir),
+        'exists': cache_dir.exists(),
         'size_bytes': 0,
         'size_mb': 0.0,
         'file_count': 0,
         'files': []
     }
 
-    if CACHE_DIR.exists():
+    if cache_dir.exists():
         try:
-            import os
             total_size = 0
             file_count = 0
             files = []
 
-            for root, _dirs, filenames in os.walk(CACHE_DIR):
+            for root, _dirs, filenames in os.walk(cache_dir):
                 for filename in filenames:
                     if filename.endswith('.gpkg'):
                         file_path = Path(root) / filename

@@ -54,6 +54,7 @@ Thumbs.db
 *.prj
 *.zip
 data/
+data_staging/
 
 # Logs
 *.log

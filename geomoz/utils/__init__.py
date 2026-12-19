@@ -4,6 +4,7 @@ Utility functions for GeoMoz
 
 # Import data utilities first
 from .data import (
+    get_cache_dir,
     get_data_path,
     list_available_files,
     clear_cache,
@@ -27,6 +28,7 @@ except ImportError:
 
 # Define __all__ based on what's available
 __all__ = [
+    "get_cache_dir",
     "get_data_path",
     "list_available_files",
     "clear_cache",

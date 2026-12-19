@@ -1,304 +1,342 @@
 """
-Spatial relationships and integration functions for GeoMoz
+Spatial relationships, UTM cross-zone handling, and area calculations for GeoMoz.
 """
 
-import geopandas as gpd
-from typing import Optional, Union
+from typing import Dict, Optional, Tuple, Union
 import warnings
 
-from .read_province import read_province
-from .read_district import read_district
+import geopandas as gpd
+import pandas as pd
+from pyproj import Geod
+from shapely.geometry import box
+
 from .read_admin_post import read_admin_post
-from .read_village import read_village
+from .read_district import read_district
 from .read_geology import read_geology
+from .read_province import read_province
+from .read_village import read_village
+
+_WGS84_GEOD = Geod(ellps="WGS84")
+_UTM_MERIDIAN = 36.0
+_WEST_HALF_PLANE = box(-180.0, -90.0, _UTM_MERIDIAN, 90.0)
+_EAST_HALF_PLANE = box(_UTM_MERIDIAN, -90.0, 180.0, 90.0)
 
 
 def _get_utm_zone_for_mozambique(longitude: float) -> str:
-    """
-    Determinar automaticamente a zona UTM correta para Moçambique baseado na longitude
+    """Determine the appropriate southern UTM EPSG code for Mozambique.
 
-    Esta função é interna à biblioteca e determina o CRS projetado apropriado
-    para cálculos precisos de área, centróide e outras operações espaciais.
-
-    Moçambique está entre duas zonas UTM:
-    - Zona 36S: 30°E a 36°E (EPSG:32736)
-    - Zona 37S: 36°E a 42°E (EPSG:32737)
-
-    NOTA: Para áreas que cruzam o meridiano 36°E, a zona é determinada pela
-    maior parte da área ou pelo centróide.
+    Mozambique spans two UTM zones separated by the 36°E meridian:
+    - UTM Zone 36S (``EPSG:32736``): 30°E to 36°E
+    - UTM Zone 37S (``EPSG:32737``): 36°E to 42°E
 
     Parameters
     ----------
     longitude : float
-        Longitude em graus
+        Longitude in decimal degrees (WGS84).
 
     Returns
     -------
     str
-        Código EPSG da zona UTM apropriada para Moçambique
+        EPSG code string (``'EPSG:32736'`` or ``'EPSG:32737'``).
     """
-    if 30 <= longitude < 36:
-        return 'EPSG:32736'  # UTM Zone 36S (30°E a 36°E)
-    elif 36 <= longitude < 42:
-        return 'EPSG:32737'  # UTM Zone 37S (36°E a 42°E)
-    else:
-        # Default para a maior parte de Moçambique (centro-norte)
-        return 'EPSG:32736'
+    if 30.0 <= longitude < _UTM_MERIDIAN:
+        return "EPSG:32736"
+    if _UTM_MERIDIAN <= longitude <= 42.0:
+        return "EPSG:32737"
+    return "EPSG:32736"
 
 
 def _check_cross_zone_boundary(gdf: gpd.GeoDataFrame) -> dict:
-    """
-    Verificar se uma área geográfica cruza o limite entre zonas UTM (36°E)
+    """Check whether a GeoDataFrame crosses the 36°E UTM zone boundary.
 
     Parameters
     ----------
-    gdf : gpd.GeoDataFrame
-        GeoDataFrame a verificar
+    gdf : geopandas.GeoDataFrame
+        Input GeoDataFrame (converted internally to EPSG:4326 if projected).
 
     Returns
     -------
     dict
-        Informações sobre cruzamento de zonas:
-        {
-            'crosses_boundary': bool,
-            'min_longitude': float,
-            'max_longitude': float,
-            'primary_zone': str,
-            'secondary_zone': str,
-            'recommendation': str
-        }
+        Dictionary with keys ``crosses_boundary``, ``min_longitude``,
+        ``max_longitude``, ``longitude_span``, ``primary_zone``,
+        ``secondary_zone``, and ``recommendation``.
     """
-    import warnings
+    if len(gdf) == 0:
+        return {
+            "crosses_boundary": False,
+            "min_longitude": None,
+            "max_longitude": None,
+            "longitude_span": 0.0,
+            "primary_zone": "EPSG:32736",
+            "secondary_zone": None,
+            "recommendation": "primary",
+        }
 
-    # Obter bounds
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        bounds = gdf.total_bounds
-        min_lon = bounds[0]
-        max_lon = bounds[2]
+    gdf_geo = gdf
+    if gdf.crs is not None and not gdf.crs.is_geographic:
+        gdf_geo = gdf.to_crs("EPSG:4326")
 
-    # Verificar se cruza o meridiano 36°E
-    crosses_boundary = (min_lon < 36.0 and max_lon > 36.0)
+    bounds = gdf_geo.total_bounds
+    min_lon = float(bounds[0])
+    max_lon = float(bounds[2])
+    crosses_boundary = min_lon < _UTM_MERIDIAN < max_lon
 
-    # Determinar zonas
+    mid_lon = (min_lon + max_lon) / 2.0
+    primary_zone = _get_utm_zone_for_mozambique(mid_lon)
+
     if crosses_boundary:
-        primary_zone = _get_utm_zone_for_mozambique((min_lon + max_lon) / 2)
-        secondary_zone = 'EPSG:32736' if primary_zone == 'EPSG:32737' else 'EPSG:32737'
-        recommendation = 'split' if max_lon - min_lon > 2.0 else 'primary'
+        secondary_zone = (
+            "EPSG:32736" if primary_zone == "EPSG:32737" else "EPSG:32737"
+        )
+        recommendation = "split" if (max_lon - min_lon) > 2.0 else "primary"
     else:
-        primary_zone = _get_utm_zone_for_mozambique((min_lon + max_lon) / 2)
         secondary_zone = None
-        recommendation = 'primary'
+        recommendation = "primary"
 
     return {
-        'crosses_boundary': crosses_boundary,
-        'min_longitude': min_lon,
-        'max_longitude': max_lon,
-        'longitude_span': max_lon - min_lon,
-        'primary_zone': primary_zone,
-        'secondary_zone': secondary_zone,
-        'recommendation': recommendation
+        "crosses_boundary": crosses_boundary,
+        "min_longitude": min_lon,
+        "max_longitude": max_lon,
+        "longitude_span": max_lon - min_lon,
+        "primary_zone": primary_zone,
+        "secondary_zone": secondary_zone,
+        "recommendation": recommendation,
     }
 
 
-def _handle_cross_zone_area(gdf: gpd.GeoDataFrame, zone_info: dict) -> gpd.GeoDataFrame:
+def _split_by_utm_meridian(
+    gdf: gpd.GeoDataFrame,
+) -> Tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    """Split geographic geometries along the 36°E UTM meridian.
+
+    Returns two GeoDataFrames (in ``EPSG:4326``) corresponding to the western
+    part (UTM 36S, ``< 36°E``) and eastern part (UTM 37S, ``>= 36°E``),
+    preserving original index alignment so per-feature metrics can be
+    recombined accurately.
     """
-    Tratar áreas que cruzam zonas UTM
+    gdf_geo = gdf if (gdf.crs is None or gdf.crs.is_geographic) else gdf.to_crs("EPSG:4326")
+    if gdf_geo.crs is None:
+        gdf_geo = gdf_geo.set_crs("EPSG:4326")
 
-    Parameters
-    ----------
-    gdf : gpd.GeoDataFrame
-        GeoDataFrame com geometrias que cruzam zonas
-    zone_info : dict
-        Informações sobre cruzamento de zonas
+    west_geoms = gdf_geo.geometry.intersection(_WEST_HALF_PLANE)
+    east_geoms = gdf_geo.geometry.intersection(_EAST_HALF_PLANE)
 
-    Returns
-    -------
-    gpd.GeoDataFrame
-        GeoDataFrame tratado (dividido ou convertido)
+    west_gdf = gdf_geo.copy()
+    west_gdf["geometry"] = west_geoms
+
+    east_gdf = gdf_geo.copy()
+    east_gdf["geometry"] = east_geoms
+
+    return west_gdf, east_gdf
+
+
+def _handle_cross_zone_area(
+    gdf: gpd.GeoDataFrame, zone_info: dict
+) -> gpd.GeoDataFrame:
+    """Project a GeoDataFrame that crosses the 36°E UTM zone boundary.
+
+    Because a single GeoDataFrame can hold only one active CRS, this helper
+    selects the zone covering the larger share of the dataset's total area
+    (computed via exact meridian splitting) and projects the GeoDataFrame to
+    that dominant zone. For distortion-free area calculations across 36°E,
+    use :func:`calculate_area`.
     """
-    if zone_info['recommendation'] == 'split':
-        # Dividir área em duas partes, cada uma em sua zona UTM
-        import warnings
+    if len(gdf) == 0:
+        return gdf.to_crs(zone_info["primary_zone"])
 
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-
-            # Criar linha vertical em 36°E para dividir
-            from shapely.geometry import LineString, box
-
-            # Obter bounds
-            bounds = gdf.total_bounds
-            split_line = LineString([(36.0, bounds[1]), (36.0, bounds[3])])
-
-            # Dividir geometrias
-            split_geometries = []
-            for geom in gdf.geometry:
-                if geom.intersects(split_line):
-                    # Para geometrias que cruzam a linha, manter como está
-                    # mas converter para a zona primária
-                    split_geometries.append(geom)
-                else:
-                    split_geometries.append(geom)
-
-        # Criar novo GeoDataFrame com geometrias divididas
-        result = gdf.copy()
-        result.geometry = split_geometries
-
-        # Converter para zona primária
-        return result.to_crs(zone_info['primary_zone'])
-
-    else:
-        # Usar apenas a zona primária
-        return gdf.to_crs(zone_info['primary_zone'])
+    west_gdf, east_gdf = _split_by_utm_meridian(gdf)
+    west_area = float(west_gdf.to_crs("EPSG:32736").geometry.area.sum())
+    east_area = float(east_gdf.to_crs("EPSG:32737").geometry.area.sum())
+    dominant_zone = "EPSG:32736" if west_area >= east_area else "EPSG:32737"
+    return gdf.to_crs(dominant_zone)
 
 
 def _ensure_projected_crs(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Ensure a GeoDataFrame is in a projected CRS appropriate for Mozambique.
+
+    Converts geographic CRS inputs (e.g., ``EPSG:4326``) to either UTM Zone 36S
+    (``EPSG:32736``) or UTM Zone 37S (``EPSG:32737``). Inputs already in a
+    projected CRS are returned unchanged.
     """
-    Garantir que o GeoDataFrame esteja em um CRS projetado para cálculos precisos
-
-    Esta função converte automaticamente para o CRS UTM apropriado se o GeoDataFrame
-    estiver em um CRS geográfico (como EPSG:4326), tratando áreas que cruzam
-    o limite entre zonas UTM (36°E).
-
-    Parameters
-    ----------
-    gdf : gpd.GeoDataFrame
-        GeoDataFrame a ser verificado/convertido
-
-    Returns
-    -------
-    gpd.GeoDataFrame
-        GeoDataFrame em CRS projetado (se necessário, convertido)
-    """
-    import warnings
-
-    # Se já estiver em CRS projetado, retornar como está
     if gdf.crs and gdf.crs.is_projected:
         return gdf
 
-    # Se não tiver CRS, assumir WGS84
     if not gdf.crs:
-        gdf = gdf.set_crs('EPSG:4326')
+        gdf = gdf.set_crs("EPSG:4326")
 
-    # Se estiver em CRS geográfico, verificar cruzamento de zonas
     if gdf.crs.is_geographic:
-        # Verificar se cruza o limite entre zonas UTM
         zone_info = _check_cross_zone_boundary(gdf)
-
-        if zone_info['crosses_boundary']:
-            # Tratar área que cruza zonas
+        if zone_info["crosses_boundary"]:
             return _handle_cross_zone_area(gdf, zone_info)
-        else:
-            # Converter para zona UTM apropriada
-            return gdf.to_crs(zone_info['primary_zone'])
+        return gdf.to_crs(zone_info["primary_zone"])
 
     return gdf
 
 
+def _calculate_geodesic_area_m2(gdf: gpd.GeoDataFrame) -> pd.Series:
+    """Compute exact WGS84 ellipsoidal geodesic area (m²) for every geometry."""
+    if len(gdf) == 0:
+        return pd.Series(dtype=float, index=gdf.index)
+
+    gdf_geo = gdf
+    if gdf.crs is None:
+        gdf_geo = gdf.set_crs("EPSG:4326")
+    elif not gdf.crs.is_geographic:
+        gdf_geo = gdf.to_crs("EPSG:4326")
+
+    areas = []
+    for geom in gdf_geo.geometry:
+        if geom is None or geom.is_empty:
+            areas.append(0.0)
+        else:
+            area_m2, _ = _WGS84_GEOD.geometry_area_perimeter(geom)
+            areas.append(abs(float(area_m2)))
+
+    return pd.Series(areas, index=gdf.index, dtype=float)
+
+
+def _calculate_utm_area_m2(gdf: gpd.GeoDataFrame) -> pd.Series:
+    """Compute projected UTM area (m²), splitting polygons along 36°E when needed."""
+    if len(gdf) == 0:
+        return pd.Series(dtype=float, index=gdf.index)
+
+    if gdf.crs is not None and gdf.crs.is_projected:
+        return gdf.geometry.area.astype(float)
+
+    gdf_geo = gdf if gdf.crs is not None else gdf.set_crs("EPSG:4326")
+    zone_info = _check_cross_zone_boundary(gdf_geo)
+
+    if zone_info["crosses_boundary"]:
+        west_gdf, east_gdf = _split_by_utm_meridian(gdf_geo)
+        west_areas = west_gdf.to_crs("EPSG:32736").geometry.area.fillna(0.0)
+        east_areas = east_gdf.to_crs("EPSG:32737").geometry.area.fillna(0.0)
+        return (west_areas + east_areas).astype(float)
+
+    return gdf_geo.to_crs(zone_info["primary_zone"]).geometry.area.astype(float)
+
+
+def _clean_right_attributes(
+    left: gpd.GeoDataFrame,
+    right: gpd.GeoDataFrame,
+    columns: list,
+    join_keys: list,
+) -> pd.DataFrame:
+    """Select non-geometry columns from ``right`` without colliding with ``left``."""
+    selected = []
+    for col in columns:
+        if col == "geometry" or col not in right.columns:
+            continue
+        if col in join_keys or col not in left.columns:
+            selected.append(col)
+    return pd.DataFrame(right[selected])
+
+
 def link_district_province(
     code_province: Union[str, int] = "all",
-    name_province: str = None,
+    name_province: Optional[str] = None,
     how: str = "left",
-    spatial: bool = False
+    spatial: bool = False,
 ) -> gpd.GeoDataFrame:
-    """
-    Link districts with provinces using spatial or attribute join
+    """Link districts with provinces using an attribute or spatial join.
 
     Parameters
     ----------
     code_province : str or int, optional
-        Province code to filter districts. Default "all" for all provinces.
+        Province code to filter provinces. Default ``"all"``.
     name_province : str, optional
-        Province name to filter districts.
+        Province name to filter provinces.
     how : str, optional
-        Type of merge: "left", "right", "inner", "outer". Default "left".
+        Join type (``"left"``, ``"right"``, ``"inner"``, ``"outer"``). Default ``"left"``.
     spatial : bool, optional
-        Use spatial join instead of attribute join. Default False.
+        Use spatial join (``within``) instead of attribute join. Default ``False``.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        Districts linked with province information
-
-    Examples
-    --------
-    >>> from geomoz.spatial import link_district_province
-    >>>
-    >>> # Attribute join
-    >>> linked = link_district_province()
-    >>>
-    >>> # Spatial join
-    >>> linked = link_district_province(spatial=True)
-    >>>
-    >>> # Filter by province
-    >>> linked = link_district_province(name_province="Nampula")
+    geopandas.GeoDataFrame
+        Districts linked with province attributes while preserving district geometries.
     """
-
-    # Load data
     districts = read_district(code_district="all")
-    provinces = read_province(code_province=code_province, name_province=name_province)
+    if code_province != "all":
+        provinces = read_province(code_province=code_province)
+    elif name_province is not None:
+        provinces = read_province(name_province=name_province)
+    else:
+        provinces = read_province(code_province="all")
 
     if spatial:
-        # Spatial join
+        if districts.crs != provinces.crs:
+            provinces = provinces.to_crs(districts.crs)
         result = gpd.sjoin(districts, provinces, predicate="within", how=how)
     else:
-        # Attribute join using province codes
-        result = districts.merge(
-            provinces[["CodProv", "Provincia", "geometry"]],
-            on="CodProv",
-            how=how
+        right_df = _clean_right_attributes(
+            districts, provinces, ["CodProv", "Provincia"], ["CodProv"]
         )
+        merged = districts.merge(right_df, on="CodProv", how=how)
+        result = gpd.GeoDataFrame(merged, geometry=districts.geometry.name, crs=districts.crs)
 
     return result.reset_index(drop=True)
 
 
 def link_village_district(
     code_district: Union[str, int] = "all",
-    name_district: str = None,
+    name_district: Optional[str] = None,
     how: str = "left",
-    spatial: bool = False
+    spatial: bool = False,
 ) -> gpd.GeoDataFrame:
-    """
-    Link villages with districts using spatial or attribute join
+    """Link villages with districts using an attribute or spatial join.
 
     Parameters
     ----------
     code_district : str or int, optional
-        District code to filter villages. Default "all" for all districts.
+        District code to filter districts. Default ``"all"``.
     name_district : str, optional
-        District name to filter villages.
+        District name to filter districts.
     how : str, optional
-        Type of merge: "left", "right", "inner", "outer". Default "left".
+        Join type. Default ``"left"``.
     spatial : bool, optional
-        Use spatial join instead of attribute join. Default False.
+        Use spatial join instead of attribute join. Default ``False``.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        Villages linked with district information
+    geopandas.GeoDataFrame
+        Villages linked with district attributes while preserving village geometries.
     """
-
-    # Load data
     villages = read_village(code_village="all")
-    districts = read_district(code_district=code_district, name_district=name_district)
+    if code_district != "all":
+        districts = read_district(code_district=code_district)
+    elif name_district is not None:
+        districts = read_district(name_district=name_district)
+    else:
+        districts = read_district(code_district="all")
 
     if spatial:
-        # Spatial join
+        if villages.crs != districts.crs:
+            districts = districts.to_crs(villages.crs)
         result = gpd.sjoin(villages, districts, predicate="within", how=how)
     else:
-        # Attribute join - need to find the linking column
-        # Check if we can link by district name
-        if "DISTRITO" in villages.columns and "Distrito" in districts.columns:
-            result = villages.merge(
-                districts[["CodDist", "Distrito", "Provincia", "geometry"]],
-                left_on="DISTRITO",
-                right_on="Distrito",
-                how=how
+        left_key = (
+            "Distrito"
+            if "Distrito" in villages.columns
+            else ("DISTRITO" if "DISTRITO" in villages.columns else None)
+        )
+        if left_key is not None and "Distrito" in districts.columns:
+            right_cols = ["CodDist", "Distrito", "CodProv", "Provincia"]
+            right_df = _clean_right_attributes(
+                villages, districts, right_cols, ["Distrito"]
+            )
+            merged = villages.merge(
+                right_df, left_on=left_key, right_on="Distrito", how=how
+            )
+            result = gpd.GeoDataFrame(
+                merged, geometry=villages.geometry.name, crs=villages.crs
             )
         else:
-            # Fallback to spatial join
-            warnings.warn("Attribute join columns not found, using spatial join")
+            warnings.warn(
+                "Attribute join columns not found, falling back to spatial join",
+                UserWarning,
+            )
+            if villages.crs != districts.crs:
+                districts = districts.to_crs(villages.crs)
             result = gpd.sjoin(villages, districts, predicate="within", how=how)
 
     return result.reset_index(drop=True)
@@ -306,385 +344,325 @@ def link_village_district(
 
 def link_admin_post_district(
     code_district: Union[str, int] = "all",
-    name_district: str = None,
+    name_district: Optional[str] = None,
     how: str = "left",
-    spatial: bool = False
+    spatial: bool = False,
 ) -> gpd.GeoDataFrame:
-    """
-    Link administrative posts with districts using spatial or attribute join
+    """Link administrative posts with districts using an attribute or spatial join.
 
     Parameters
     ----------
     code_district : str or int, optional
-        District code to filter admin posts. Default "all" for all districts.
+        District code to filter districts. Default ``"all"``.
     name_district : str, optional
-        District name to filter admin posts.
+        District name to filter districts.
     how : str, optional
-        Type of merge: "left", "right", "inner", "outer". Default "left".
+        Join type. Default ``"left"``.
     spatial : bool, optional
-        Use spatial join instead of attribute join. Default False.
+        Use spatial join instead of attribute join. Default ``False``.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        Administrative posts linked with district information
+    geopandas.GeoDataFrame
+        Administrative posts linked with district attributes.
     """
-
-    # Load data
     admin_posts = read_admin_post(code_admin_post="all")
-    districts = read_district(code_district=code_district, name_district=name_district)
+    if code_district != "all":
+        districts = read_district(code_district=code_district)
+    elif name_district is not None:
+        districts = read_district(name_district=name_district)
+    else:
+        districts = read_district(code_district="all")
 
     if spatial:
-        # Spatial join
+        if admin_posts.crs != districts.crs:
+            districts = districts.to_crs(admin_posts.crs)
         result = gpd.sjoin(admin_posts, districts, predicate="within", how=how)
     else:
-        # Attribute join
-        result = admin_posts.merge(
-            districts[["CodDist", "Distrito", "Provincia", "geometry"]],
-            on="CodDist",
-            how=how
+        right_df = _clean_right_attributes(
+            admin_posts,
+            districts,
+            ["CodDist", "Distrito", "CodProv", "Provincia"],
+            ["CodDist"],
+        )
+        merged = admin_posts.merge(right_df, on="CodDist", how=how)
+        result = gpd.GeoDataFrame(
+            merged, geometry=admin_posts.geometry.name, crs=admin_posts.crs
         )
 
     return result.reset_index(drop=True)
 
 
 def geology_by_province(
-    code_province: Union[str, int] = None,
-    name_province: str = None,
+    code_province: Optional[Union[str, int]] = None,
+    name_province: Optional[str] = None,
     how: str = "intersection",
-    **geology_filters
+    **geology_filters,
 ) -> gpd.GeoDataFrame:
-    """
-    Get geology data clipped to province boundaries
+    """Clip geological units to the boundaries of a Mozambican province.
 
     Parameters
     ----------
     code_province : str or int, optional
-        Province code. Either this or name_province must be provided.
+        Province code. Either this or ``name_province`` must be provided.
     name_province : str, optional
-        Province name. Either this or code_province must be provided.
+        Province name. Either this or ``code_province`` must be provided.
     how : str, optional
-        Type of spatial overlay: "intersection", "identity", "difference",
-        "union", "symmetric_difference". Default "intersection".
+        Spatial overlay mode (default ``"intersection"``).
     **geology_filters : optional
-        Additional filters to pass to read_geology (e.g., SUITE='Malema')
+        Additional keyword filters forwarded to :func:`read_geology`.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        Geology data clipped to the specified province
-        (mantido em CRS original para visualização, mas cálculos internos usam CRS projetado)
-
-    Examples
-    --------
-    >>> from geomoz.spatial import geology_by_province
-    >>>
-    >>> # Get all geology in Nampula province
-    >>> geo_nampula = geology_by_province(name_province="Nampula")
-    >>>
-    >>> # Get specific suite in Nampula
-    >>> geo_malema = geology_by_province(name_province="Nampula", SUITE='Malema')
+    geopandas.GeoDataFrame
+        Geological units clipped to the specified province.
     """
-
     if code_province is None and name_province is None:
         raise ValueError("Either 'code_province' or 'name_province' must be provided")
 
-    # Load data
     if code_province is not None:
         province = read_province(code_province=code_province)
     else:
         province = read_province(name_province=name_province)
 
-    geology = read_geology(**geology_filters) if geology_filters else read_geology(code_geology="all")
+    geology = (
+        read_geology(**geology_filters)
+        if geology_filters
+        else read_geology(code_geology="all")
+    )
 
-    # Ensure both have the same CRS for overlay
     if province.crs != geology.crs:
         geology = geology.to_crs(province.crs)
 
-    # Spatial overlay
     result = gpd.overlay(geology, province, how=how)
-
-    # Adicionar metadados sobre CRS para cálculos precisos
-    if hasattr(result, '_crs_info'):
-        result._crs_info = {
-            'original_crs': str(result.crs),
-            'projected_crs': _get_utm_zone_for_mozambique(province.geometry.centroid.iloc[0].x)
-        }
-
     return result.reset_index(drop=True)
 
 
 def geology_by_district(
-    code_district: Union[str, int] = None,
-    name_district: str = None,
+    code_district: Optional[Union[str, int]] = None,
+    name_district: Optional[str] = None,
     how: str = "intersection",
-    **geology_filters
+    **geology_filters,
 ) -> gpd.GeoDataFrame:
-    """
-    Get geology data clipped to district boundaries
-
-    Parameters
-    ----------
-    code_district : str or int, optional
-        District code. Either this or name_district must be provided.
-    name_district : str, optional
-        District name. Either this or code_district must be provided.
-    how : str, optional
-        Type of spatial overlay. Default "intersection".
-    **geology_filters : optional
-        Additional filters to pass to read_geology
-
-    Returns
-    -------
-    gpd.GeoDataFrame
-        Geology data clipped to the specified district
-    """
-
+    """Clip geological units to the boundaries of a Mozambican district."""
     if code_district is None and name_district is None:
         raise ValueError("Either 'code_district' or 'name_district' must be provided")
 
-    # Load data (pass only the filter that was provided; read_district rejects
-    # receiving both code and name at once)
     if code_district is not None:
         district = read_district(code_district=code_district)
     else:
         district = read_district(name_district=name_district)
-    geology = read_geology(**geology_filters) if geology_filters else read_geology(code_geology="all")
 
-    # Ensure same CRS
+    geology = (
+        read_geology(**geology_filters)
+        if geology_filters
+        else read_geology(code_geology="all")
+    )
+
     if district.crs != geology.crs:
         geology = geology.to_crs(district.crs)
 
-    # Spatial overlay
     result = gpd.overlay(geology, district, how=how)
-
     return result.reset_index(drop=True)
 
 
 def geology_by_admin_post(
-    code_admin_post: Union[str, int] = None,
-    name_admin_post: str = None,
+    code_admin_post: Optional[Union[str, int]] = None,
+    name_admin_post: Optional[str] = None,
     how: str = "intersection",
-    **geology_filters
+    **geology_filters,
 ) -> gpd.GeoDataFrame:
-    """
-    Get geology data clipped to administrative post boundaries
-
-    Parameters
-    ----------
-    code_admin_post : str or int, optional
-        Administrative post code. Either this or name_admin_post must be provided.
-    name_admin_post : str, optional
-        Administrative post name. Either this or code_admin_post must be provided.
-    how : str, optional
-        Type of spatial overlay. Default "intersection".
-    **geology_filters : optional
-        Additional filters to pass to read_geology
-
-    Returns
-    -------
-    gpd.GeoDataFrame
-        Geology data clipped to the specified administrative post
-    """
-
+    """Clip geological units to the boundaries of an administrative post."""
     if code_admin_post is None and name_admin_post is None:
-        raise ValueError("Either 'code_admin_post' or 'name_admin_post' must be provided")
+        raise ValueError(
+            "Either 'code_admin_post' or 'name_admin_post' must be provided"
+        )
 
-    # Load data (pass only the filter that was provided; read_admin_post rejects
-    # receiving both code and name at once)
     if code_admin_post is not None:
         admin_post = read_admin_post(code_admin_post=code_admin_post)
     else:
         admin_post = read_admin_post(name_admin_post=name_admin_post)
-    geology = read_geology(**geology_filters) if geology_filters else read_geology(code_geology="all")
 
-    # Ensure same CRS
+    geology = (
+        read_geology(**geology_filters)
+        if geology_filters
+        else read_geology(code_geology="all")
+    )
+
     if admin_post.crs != geology.crs:
         geology = geology.to_crs(admin_post.crs)
 
-    # Spatial overlay
     result = gpd.overlay(geology, admin_post, how=how)
-
     return result.reset_index(drop=True)
 
 
 def geology_by_area(
     area: gpd.GeoDataFrame,
     how: str = "intersection",
-    **geology_filters
+    **geology_filters,
 ) -> gpd.GeoDataFrame:
-    """
-    Get geology data clipped to a custom study area
-
-    Parameters
-    ----------
-    area : gpd.GeoDataFrame
-        Custom study area polygon(s)
-    how : str, optional
-        Type of spatial overlay. Default "intersection".
-    **geology_filters : optional
-        Additional filters to pass to read_geology
-
-    Returns
-    -------
-    gpd.GeoDataFrame
-        Geology data clipped to the study area
-
-    Examples
-    --------
-    >>> from geomoz.spatial import geology_by_area
-    >>> import geopandas as gpd
-    >>>
-    >>> # Create custom study area
-    >>> study_area = gpd.GeoDataFrame({
-    ...     'geometry': [your_polygon],
-    ...     'crs': 'EPSG:4326'
-    ... })
-    >>>
-    >>> # Get geology for study area
-    >>> geo_area = geology_by_area(study_area, SUITE='Malema')
-    """
-
+    """Clip geological units to a user-supplied study area GeoDataFrame."""
     if not isinstance(area, gpd.GeoDataFrame):
         raise TypeError("area must be a GeoDataFrame")
 
-    # Load geology
-    geology = read_geology(**geology_filters) if geology_filters else read_geology(code_geology="all")
+    geology = (
+        read_geology(**geology_filters)
+        if geology_filters
+        else read_geology(code_geology="all")
+    )
 
-    # Ensure same CRS
     if area.crs != geology.crs:
         geology = geology.to_crs(area.crs)
 
-    # Spatial overlay
     result = gpd.overlay(geology, area, how=how)
-
     return result.reset_index(drop=True)
 
 
-def calculate_area(gdf: gpd.GeoDataFrame, unit: str = "km2") -> gpd.GeoDataFrame:
-    """
-    Calcular área precisa de geometrias usando CRS projetado automático
+def calculate_area(
+    gdf: gpd.GeoDataFrame,
+    unit: str = "km2",
+    method: str = "geodesic",
+) -> gpd.GeoDataFrame:
+    """Compute accurate geometry areas for Mozambique datasets.
 
-    Esta função converte automaticamente para o CRS UTM apropriado para cálculos
-    precisos de área, depois retorna os dados no CRS original.
+    Mozambique spans two UTM zones (36S and 37S, separated by 36°E). Two
+    scientifically rigorous area computation methods are provided:
+
+    * ``"geodesic"`` (default): Computes exact ellipsoidal area on the WGS84
+      ellipsoid via ``pyproj.Geod``, avoiding projection distortion entirely
+      even for national-scale or cross-meridian polygons.
+    * ``"utm"``: Computes planar UTM area; polygons crossing the 36°E meridian
+      are split along 36°E so western parts are projected to ``EPSG:32736``
+      and eastern parts to ``EPSG:32737`` before summing.
 
     Parameters
     ----------
-    gdf : gpd.GeoDataFrame
-        GeoDataFrame para calcular áreas
-    unit : str, optional
-        Unidade da área: "km2" (quilômetros quadrados) ou "m2" (metros quadrados)
-        Default "km2".
+    gdf : geopandas.GeoDataFrame
+        Input GeoDataFrame (returned in its original CRS).
+    unit : {"km2", "m2"}, optional
+        Output area unit. Adds column ``"area_km2"`` or ``"area_m2"``.
+        Default ``"km2"``.
+    method : {"geodesic", "utm"}, optional
+        Area calculation method. Default ``"geodesic"``.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        GeoDataFrame original com coluna 'area' adicionada
-
-    Examples
-    --------
-    >>> from geomoz.spatial import geology_by_province, calculate_area
-    >>>
-    >>> # Obter geologia e calcular áreas
-    >>> geo = geology_by_province(name_province="Zambézia")
-    >>> geo_with_area = calculate_area(geo)
-    >>> print(f"Área total: {geo_with_area['area'].sum():.2f} km²")
+    geopandas.GeoDataFrame
+        Copy of ``gdf`` in its original CRS with the ``area_km2`` or
+        ``area_m2`` column appended.
     """
-    # Fazer cópia para não modificar original
-    gdf_copy = gdf.copy()
+    if not isinstance(gdf, gpd.GeoDataFrame):
+        raise TypeError("gdf must be a GeoDataFrame")
 
-    # Converter para CRS projetado
-    gdf_projected = _ensure_projected_crs(gdf_copy)
-
-    # Calcular área
-    areas = gdf_projected.geometry.area
-
-    # Converter para unidade desejada
-    if unit == "km2":
-        areas = areas / 1_000_000  # m² para km²
-        column_name = "area_km2"
-    elif unit == "m2":
-        column_name = "area_m2"
-    else:
+    if unit not in ("km2", "m2"):
         raise ValueError("unit must be 'km2' or 'm2'")
 
-    # Adicionar coluna de área ao DataFrame original
-    gdf_copy[column_name] = areas
+    if method not in ("geodesic", "utm"):
+        raise ValueError("method must be 'geodesic' or 'utm'")
+
+    gdf_copy = gdf.copy()
+
+    if method == "geodesic":
+        areas_m2 = _calculate_geodesic_area_m2(gdf_copy)
+    else:
+        areas_m2 = _calculate_utm_area_m2(gdf_copy)
+
+    if unit == "km2":
+        gdf_copy["area_km2"] = areas_m2 / 1_000_000.0
+    else:
+        gdf_copy["area_m2"] = areas_m2
 
     return gdf_copy
 
 
+def _filter_by_province_columns(
+    gdf: gpd.GeoDataFrame,
+    code_province: Optional[Union[str, int]],
+    name_province: Optional[str],
+) -> gpd.GeoDataFrame:
+    """Filter a spatially joined GeoDataFrame safely despite suffixed columns."""
+    if name_province is not None:
+        for col in ("Provincia", "Provincia_right", "Provincia_left"):
+            if col in gdf.columns:
+                return gdf[gdf[col].astype(str).str.lower() == name_province.lower()]
+    if code_province is not None:
+        code_str = str(code_province).strip()
+        padded = code_str.zfill(2) if code_str.isdigit() else code_str
+        for col in ("CodProv", "CodProv_right", "CodProv_left"):
+            if col in gdf.columns:
+                col_vals = gdf[col].astype(str).str.strip()
+                return gdf[(col_vals == code_str) | (col_vals.str.zfill(2) == padded)]
+    return gdf
+
+
 def get_hierarchical_data(
-    code_province: Union[str, int] = None,
-    name_province: str = None,
+    code_province: Optional[Union[str, int]] = None,
+    name_province: Optional[str] = None,
     include_villages: bool = False,
-    spatial: bool = False
-) -> dict:
-    """
-    Get complete hierarchical data for a province
+    spatial: bool = False,
+) -> Dict[str, gpd.GeoDataFrame]:
+    """Retrieve complete hierarchical administrative layers for a province.
 
     Parameters
     ----------
     code_province : str or int, optional
-        Province code. Either this or name_province must be provided.
+        Province code. Either this or ``name_province`` must be provided.
     name_province : str, optional
-        Province name. Either this or code_province must be provided.
+        Province name. Either this or ``code_province`` must be provided.
     include_villages : bool, optional
-        Include village level data. Default False (can be large).
+        Whether to include the village layer. Default ``False``.
     spatial : bool, optional
-        Use spatial joins instead of attribute joins. Default False.
+        Use spatial joins instead of attribute joins. Default ``False``.
 
     Returns
     -------
     dict
-        Dictionary containing hierarchical data:
-        {
-            'province': GeoDataFrame,
-            'districts': GeoDataFrame,
-            'admin_posts': GeoDataFrame,
-            'villages': GeoDataFrame (optional)
-        }
+        Mapping with keys ``'province'``, ``'districts'``, ``'admin_posts'``,
+        and optionally ``'villages'``.
     """
-
     if code_province is None and name_province is None:
         raise ValueError("Either 'code_province' or 'name_province' must be provided")
 
-    # Get province
-    province = read_province(code_province=code_province, name_province=name_province)
+    if code_province is not None:
+        province = read_province(code_province=code_province)
+    else:
+        province = read_province(name_province=name_province)
 
-    # Get linked districts
     districts = link_district_province(
-        code_province=code_province,
+        code_province=code_province if code_province is not None else "all",
         name_province=name_province,
-        spatial=spatial
+        how="inner",
+        spatial=spatial,
     )
 
-    # Get linked admin posts (filtrar pelos distritos da província)
     admin_posts = link_admin_post_district(spatial=spatial)
-    # Filtrar para apenas os posts administrativos da província
     if spatial:
-        # Se foi spatial join, já tem a informação da província
-        admin_posts = admin_posts[admin_posts['Provincia'].str.lower() == name_province.lower() if name_province else admin_posts['CodProv'].astype(str) == str(code_province)]
+        admin_posts = _filter_by_province_columns(
+            admin_posts, code_province, name_province
+        ).reset_index(drop=True)
     else:
-        # Se foi attribute join, filtrar pelos códigos de distrito da província
-        province_districts = districts['CodDist'].unique()
-        admin_posts = admin_posts[admin_posts['CodDist'].isin(province_districts)]
+        province_districts = districts["CodDist"].unique()
+        admin_posts = admin_posts[
+            admin_posts["CodDist"].isin(province_districts)
+        ].reset_index(drop=True)
 
     result = {
-        'province': province,
-        'districts': districts,
-        'admin_posts': admin_posts
+        "province": province,
+        "districts": districts,
+        "admin_posts": admin_posts,
     }
 
-    # Optionally include villages (can be very large)
     if include_villages:
         villages = link_village_district(spatial=spatial)
-        # Filtrar para apenas as aldeias da província
         if spatial:
-            villages = villages[villages['Provincia'].str.lower() == name_province.lower() if name_province else villages['CodProv'].astype(str) == str(code_province)]
+            villages = _filter_by_province_columns(
+                villages, code_province, name_province
+            ).reset_index(drop=True)
         else:
-            # Filtrar pelos códigos de distrito da província
-            villages = villages[villages['CodDist'].isin(province_districts)]
-        result['villages'] = villages
+            province_districts = districts["CodDist"].unique()
+            villages = villages[
+                villages["CodDist"].isin(province_districts)
+            ].reset_index(drop=True)
+        result["villages"] = villages
 
     return result

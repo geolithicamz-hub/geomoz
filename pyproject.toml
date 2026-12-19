@@ -7,7 +7,7 @@ name = "geomoz"
 dynamic = ["version"]
 description = "Geospatial data library for Mozambique with geological and administrative datasets"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 
 authors = [
     { name = "Hélder Gonçalves Félix Traquinho", email = "heltrakinho@gmail.com" }
@@ -38,6 +38,7 @@ classifiers = [
 dependencies = [
     "geopandas>=0.14.0",
     "pandas>=1.5.0",
+    "pyproj>=3.4.0",
     "shapely>=2.0.0",
     "huggingface_hub>=0.10.0",
     "requests>=2.25.0"
