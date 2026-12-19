@@ -5,6 +5,41 @@ Todas as mudanças relevantes deste projeto são documentadas neste ficheiro.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] - 2026-12-19
+
+### Adicionado
+- Cálculo de área rigoroso em `calculate_area(gdf, unit="km2", method="geodesic" | "utm")`:
+  suporta área geodésica elipsoidal WGS 84 (`pyproj.Geod`, padrão) e área UTM com
+  divisão real ao longo do meridiano 36°E (Zonas UTM 36S `EPSG:32736` e 37S `EPSG:32737`).
+- Módulo de proveniência e citação científica (`geomoz.citation`):
+  `get_dataset_provenance()`, `cite_dataset()` (APA e BibTeX) e `cite_geomoz()`,
+  com fontes institucionais explícitas (INE Moçambique e MIREME / DNGM `https://mis.mireme.gov.mz/`).
+- Suporte opcional à simplificação topológica (`simplify_tolerance`) nas funções
+  `read_province`, `read_district`, `read_admin_post` e `read_geology`.
+- Variável de ambiente `GEOMOZ_CACHE_DIR` para controlar o diretório unificado de cache.
+- Suíte abrangente de testes unitários offline (`tests/test_unit_offline.py`) com
+  fixtures sintéticos GeoPackage cobrindo leitores, operações espaciais, cruzamento
+  UTM 36°E, cache, citações e utilitários de visualização.
+- Ficheiros de governança e documentação bilíngue: `README.md` em inglês,
+  `README.pt.md` em português, `docs/api-reference-en.md`, `CONTRIBUTING.md`,
+  `CODE_OF_CONDUCT.md`, `CITATION.cff` e templates de Issues no GitHub.
+
+### Corrigido
+- `_handle_cross_zone_area` e `_split_by_utm_meridian` em `geomoz/spatial.py`
+  agora dividem realmente geometrias ao longo do meridiano 36°E em vez de ignorar
+  a linha de corte.
+- `link_district_province`, `link_admin_post_district` e `link_village_district`
+  deixam de duplicar colunas `geometry_x`/`geometry_y` nos merges por atributo,
+  preservando a coluna de geometria ativa do `GeoDataFrame`.
+- `get_hierarchical_data(..., spatial=True)` trata colisões de sufixo de colunas
+  (`Provincia_left`/`Provincia_right`) sem lançar `KeyError`.
+- Validação explícita do parâmetro `year` e suporte a códigos numéricos inteiros
+  (ex.: `code_province=1`, `code_geology=3`) nas funções `read_*`.
+- Cache unificado em `~/.cache/geomoz/query_cache` utilizando GeoPackage (`.gpkg`)
+  em vez de `pickle`.
+- Removidas entradas duplicadas em `geomoz.__all__`, código morto em
+  `geology_by_province` e link quebrado para `ARTIGO_GEOMOZ.md` no README.
+
 ## [0.1.4] - 2026-06-28
 
 ### Corrigido
@@ -87,6 +122,7 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
   postos administrativos, localidades e geologia de Moçambique, com
   download automático a partir do Hugging Face.
 
+[0.2.0]: https://github.com/geolithicamz-hub/geomoz/releases/tag/v0.2.0
 [0.1.4]: https://github.com/geolithicamz-hub/geomoz/releases/tag/v0.1.4
 [0.1.3]: https://github.com/geolithicamz-hub/geomoz/releases/tag/v0.1.3
 [0.1.2]: https://github.com/geolithicamz-hub/geomoz/releases/tag/v0.1.2

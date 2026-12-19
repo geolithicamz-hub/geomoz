@@ -1,0 +1,87 @@
+# GeoMoz API Reference & Scientific Workflows
+
+This guide documents the public Python API of **GeoMoz (`v0.2.0`)**, focusing on reproducible research workflows, cross-UTM-zone area calculation, local caching, and dataset provenance.
+
+---
+
+## 1. Dataset Readers
+
+All reader functions download GeoPackages from `geolithicamz/geomoz-data` on Hugging Face on first use, cache them locally, and return a `geopandas.GeoDataFrame` in `EPSG:4326` (WGS 84).
+
+| Function | Primary Parameters | Available Years |
+| :--- | :--- | :--- |
+| `read_province` | `code_province="all"`, `name_province=None`, `year=2017`, `simplify_tolerance=None` | `2017` |
+| `read_district` | `code_district="all"`, `name_district=None`, `year=2017`, `simplify_tolerance=None` | `2017` |
+| `read_admin_post` | `code_admin_post="all"`, `name_admin_post=None`, `year=2017`, `simplify_tolerance=None` | `2017` |
+| `read_village` | `code_village="all"`, `name_village=None`, `year=2017` | `2017` |
+| `read_geology` | `code_geology="all"`, `name_geology=None`, `year=2006`, `simplify_tolerance=None`, plus lithostratigraphic filters (`ERA`, `PERIOD`, `SUITE`, `COMPLEX`, `Formation`, `TYPE`, etc.) | `2006` |
+
+### Parameter Notes
+- `code_*` and `name_*` are mutually exclusive; passing both raises `ValueError`.
+- Numeric codes (e.g., `code_province=1` or `code_geology=3`) are automatically matched against zero-padded institutional codes (`"01"`, `"003"`).
+- Requesting an unsupported `year` raises an explicit `ValueError` listing available years.
+- `simplify_tolerance` (in CRS degrees, `> 0`) applies topology-preserving simplification (`preserve_topology=True`) on demand for lighter cartographic rendering.
+
+---
+
+## 2. Cross-UTM-Zone Spatial Utilities & Area Calculation
+
+Mozambique extends from approximately **30.2°E to 40.9°E**, straddling the **36°E meridian** that separates **UTM Zone 36S (`EPSG:32736`)** and **UTM Zone 37S (`EPSG:32737`)**. Projecting national or central-Mozambique layers (e.g., Zambézia or Niassa) into a single UTM zone introduces systematic area distortion.
+
+### `calculate_area(gdf, unit="km2", method="geodesic")`
+
+- **`method="geodesic"` (default):** Computes exact ellipsoidal areas on the WGS 84 ellipsoid using `pyproj.Geod(ellps="WGS84")`. Distortion-free at any scale or meridian crossing.
+- **`method="utm"`:** Detects whether the layer crosses 36°E. When it does, geometries are split along the 36°E meridian into western (`EPSG:32736`) and eastern (`EPSG:32737`) halves before computing and summing projected areas.
+- Preserves the input `GeoDataFrame` CRS and appends `"area_km2"` (`unit="km2"`) or `"area_m2"` (`unit="m2"`).
+
+### Hierarchical & Geological Spatial Functions
+
+- `link_district_province(code_province="all", name_province=None, how="left", spatial=False)`
+- `link_admin_post_district(code_district="all", name_district=None, how="left", spatial=False)`
+- `link_village_district(code_district="all", name_district=None, how="left", spatial=False)`
+- `get_hierarchical_data(code_province=None, name_province=None, include_villages=False, spatial=False)`
+- `geology_by_province(code_province=None, name_province=None, how="intersection", **geology_filters)`
+- `geology_by_district(code_district=None, name_district=None, how="intersection", **geology_filters)`
+- `geology_by_admin_post(code_admin_post=None, name_admin_post=None, how="intersection", **geology_filters)`
+- `geology_by_area(area, how="intersection", **geology_filters)`
+
+---
+
+## 3. Provenance & Reproducible Citations
+
+Every built-in dataset carries structured institutional provenance:
+
+```python
+import geomoz
+
+# Tabular provenance summary (source, URL, year, CRS, license)
+prov = geomoz.get_dataset_provenance()
+print(prov[["name", "year", "source", "source_url"]])
+
+# Citations ready for manuscripts
+print(geomoz.cite_dataset("geology", fmt="apa"))
+print(geomoz.cite_dataset("geology", fmt="bibtex"))
+print(geomoz.cite_geomoz("bibtex"))
+```
+
+Primary institutional sources:
+- **Administrative layers (2017):** Instituto Nacional de Estatística (INE), Moçambique (`https://www.ine.gov.mz/`).
+- **Geological mapping (2006):** Ministério dos Recursos Minerais e Energia (MIREME) / Direcção Nacional de Geologia e Minas (DNGM), Mineral Information System (`https://mis.mireme.gov.mz/`).
+
+---
+
+## 4. Unified Local Cache
+
+GeoMoz stores downloaded source GeoPackages and cached query results under a single root directory (`~/.cache/geomoz`), which can be overridden for reproducible or containerized environments via:
+
+```bash
+export GEOMOZ_CACHE_DIR="/path/to/cache"
+```
+
+Query caches (`geomoz.utils.cache.CachedGeoMoz` and `@cached`) serialize `GeoDataFrame` results as standard GeoPackage (`.gpkg`) files rather than `pickle`, ensuring safety and cross-version compatibility.
+
+---
+
+## 5. Visualization Helpers (`geomoz[viz]`)
+
+Plotting helpers (`plot_provinces`, `plot_districts_by_province`, `plot_administrative_hierarchy`, `plot_villages_with_names`, `plot_geology_by_area`, `create_comparison_plot`, `quick_map`) are lazily loaded via PEP 562 so importing `geomoz` never requires `matplotlib`.
