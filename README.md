@@ -22,8 +22,8 @@ Inspired by [`geobr`](https://github.com/ipeaGIT/geobr) (Brazil), GeoMoz lowers 
 
 - **Standardized Geodata Access:** Download and load Mozambique administrative and geological layers directly as `geopandas.GeoDataFrame` objects in `EPSG:4326` (WGS 84), automatically cached locally via Hugging Face.
 - **Cross-UTM-Zone Area Rigor (36S / 37S):** Mozambique spans UTM Zone 36S (`EPSG:32736`, 30°E–36°E) and UTM Zone 37S (`EPSG:32737`, 36°E–42°E). `calculate_area()` provides exact WGS 84 ellipsoidal geodesic area (`method="geodesic"`, default) and meridian-split planar UTM area (`method="utm"`), splitting geometries along 36°E before projecting.
-- **Hierarchical & Geological Spatial Operations:** Link administrative tiers (`link_district_province`, `link_admin_post_district`, `link_village_district`, `get_hierarchical_data`) and clip lithostratigraphic units to administrative or custom study areas (`geology_by_province`, `geology_by_district`, `geology_by_admin_post`, `geology_by_area`).
-- **Reproducible Provenance & Citations:** Inspect primary institutional metadata with `get_dataset_provenance()` and generate APA or BibTeX references with `cite_dataset()` and `cite_geomoz()`.
+- **Hierarchical & Geological Spatial Operations:** Link administrative tiers (`link_district_province`, `link_admin_post_district`, `link_village_district`, `get_hierarchy`) and clip lithostratigraphic units to administrative or custom study areas (`geology_by_province`, `geology_by_district`, `geology_by_admin_post`, `geology_by_area`).
+- **Reproducible Provenance & Citations:** Inspect primary institutional metadata with `get_provenance()` and generate APA or BibTeX references for GeoMoz or any dataset with `cite()`.
 - **Safe Unified Local Cache:** All downloaded datasets and query caches live under `~/.cache/geomoz` (configurable via `GEOMOZ_CACHE_DIR`) using open GeoPackage (`.gpkg`) storage.
 
 ---
@@ -71,7 +71,7 @@ geo_tete = geomoz.geology_by_province(name_province="Tete")
 print(f"Geological polygons in Tete: {len(geo_tete)}")
 
 # 4. Generate reproducible BibTeX citations for primary data sources
-print(geomoz.cite_dataset("geology", fmt="bibtex"))
+print(geomoz.cite("geology", "bibtex"))
 ```
 
 ---
@@ -86,7 +86,7 @@ print(geomoz.cite_dataset("geology", fmt="bibtex"))
 | **Villages / Settlements** | `read_village()` | ~11,524 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
 | **National Geology** | `read_geology()` | ~50,000 | 2006 | `EPSG:4326` | [MIREME / DNGM (MIS)](https://mis.mireme.gov.mz/) |
 
-Use `geomoz.get_dataset_provenance()` to inspect full source URLs, years, and licensing notes programmatically.
+Use `geomoz.get_provenance()` to inspect full source URLs, years, and licensing notes programmatically.
 
 ---
 
@@ -115,12 +115,12 @@ If you use **GeoMoz** in scientific work, please cite both the software (see [CI
 ```python
 import geomoz
 
-print(geomoz.cite_geomoz("bibtex"))
-print(geomoz.cite_dataset("all", fmt="bibtex"))
+print(geomoz.cite("geomoz", "bibtex"))
+print(geomoz.cite("all", "bibtex"))
 ```
 
 ---
 
 ## License
 
-GeoMoz source code is released under the **MIT License** — see [LICENSE](LICENSE). Primary institutional datasets retain their respective attribution requirements as documented via `geomoz.get_dataset_provenance()`.
+GeoMoz source code is released under the **MIT License** — see [LICENSE](LICENSE). Primary institutional datasets retain their respective attribution requirements as documented via `geomoz.get_provenance()`.

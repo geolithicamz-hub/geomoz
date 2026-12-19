@@ -17,7 +17,7 @@ from .read_admin_post import read_admin_post
 from .read_village import read_village
 from .read_geology import read_geology
 
-# Metadata and provenance/citation functions
+# Metadata, provenance, and citation functions
 from .list_geomoz import (
     list_geomoz,
     list_available_geographies,
@@ -25,10 +25,13 @@ from .list_geomoz import (
     get_dataset_info,
 )
 from .citation import (
-    cite_dataset,
-    cite_geomoz,
-    get_dataset_provenance,
+    cite,
+    get_provenance,
 )
+
+# Concise aliases for metadata functions (v0.1.x names preserved for compatibility)
+list_geographies = list_available_geographies
+list_years = list_available_years
 
 # Spatial relationship and area calculation functions
 from .spatial import (
@@ -43,15 +46,23 @@ from .spatial import (
     calculate_area,
 )
 
+# Concise spatial alias
+get_hierarchy = get_hierarchical_data
+
 # Plotting utilities are imported lazily so that the core package works
 # without the optional visualization dependencies (matplotlib, etc.).
 # They are exposed via module-level __getattr__ (PEP 562).
 _PLOT_FUNCTIONS = {
     "plot_provinces",
+    "plot_districts",
     "plot_districts_by_province",
+    "plot_hierarchy",
     "plot_administrative_hierarchy",
+    "plot_villages",
     "plot_villages_with_names",
+    "plot_geology",
     "plot_geology_by_area",
+    "compare_maps",
     "create_comparison_plot",
     "quick_map",
 }
@@ -89,12 +100,13 @@ __all__ = [
     "read_geology",
     # Metadata, provenance, and citation functions
     "list_geomoz",
+    "list_geographies",
+    "list_years",
     "list_available_geographies",
     "list_available_years",
     "get_dataset_info",
-    "cite_dataset",
-    "cite_geomoz",
-    "get_dataset_provenance",
+    "get_provenance",
+    "cite",
     # Spatial functions
     "link_district_province",
     "link_village_district",
@@ -103,14 +115,20 @@ __all__ = [
     "geology_by_district",
     "geology_by_admin_post",
     "geology_by_area",
+    "get_hierarchy",
     "get_hierarchical_data",
     "calculate_area",
     # Plot utilities (lazily imported)
     "plot_provinces",
+    "plot_districts",
     "plot_districts_by_province",
+    "plot_hierarchy",
     "plot_administrative_hierarchy",
+    "plot_villages",
     "plot_villages_with_names",
+    "plot_geology",
     "plot_geology_by_area",
+    "compare_maps",
     "create_comparison_plot",
     "quick_map",
 ]

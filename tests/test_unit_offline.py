@@ -18,9 +18,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import geomoz  # noqa: E402
 from geomoz.citation import (  # noqa: E402
-    cite_dataset,
-    cite_geomoz,
-    get_dataset_provenance,
+    cite,
+    get_provenance,
 )
 from geomoz.spatial import (  # noqa: E402
     _check_cross_zone_boundary,
@@ -172,8 +171,11 @@ def synthetic_data_dir(tmp_path, monkeypatch):
 
 def test_package_all_has_no_duplicates():
     assert len(geomoz.__all__) == len(set(geomoz.__all__))
-    assert "cite_dataset" in geomoz.__all__
-    assert "get_dataset_provenance" in geomoz.__all__
+    assert "cite" in geomoz.__all__
+    assert "get_provenance" in geomoz.__all__
+    assert "get_hierarchy" in geomoz.__all__
+    assert geomoz.list_geographies is geomoz.list_available_geographies
+    assert geomoz.list_years is geomoz.list_available_years
     assert geomoz.__version__ == "0.2.0"
 
 
@@ -394,28 +396,28 @@ def test_geology_spatial_clips_and_hierarchy(synthetic_data_dir):
 # ---------------------------------------------------------------------------
 
 def test_provenance_and_citations():
-    prov = get_dataset_provenance()
+    prov = get_provenance()
     assert len(prov) == 5
     geo_row = prov[prov["name"] == "geology"].iloc[0]
     assert geo_row["source_url"] == "https://mis.mireme.gov.mz/"
     assert "MIREME" in geo_row["source"]
 
-    apa_geo = cite_dataset("geology", fmt="apa")
+    apa_geo = cite("geology", fmt="apa")
     assert "https://mis.mireme.gov.mz/" in apa_geo
     assert "2006" in apa_geo
 
-    bib_all = cite_dataset("all", fmt="bibtex")
+    bib_all = cite("all", fmt="bibtex")
     assert "@misc{ine_mozambique_province_2017" in bib_all
     assert "@misc{mireme_dngm_geology_2006" in bib_all
 
-    assert "Traquinho" in cite_geomoz("apa")
-    assert "@software{traquinho_geomoz_2026" in cite_geomoz("bibtex")
+    assert "Traquinho" in cite()
+    assert "@software{traquinho_geomoz_2026" in cite("geomoz", "bibtex")
 
     with pytest.raises(ValueError, match="Unknown dataset"):
-        cite_dataset("nonexistent")
+        cite("nonexistent")
 
     with pytest.raises(ValueError, match="fmt must be"):
-        cite_dataset("geology", fmt="ris")
+        cite("geology", fmt="ris")
 
 
 # ---------------------------------------------------------------------------

@@ -12,8 +12,11 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
   suporta área geodésica elipsoidal WGS 84 (`pyproj.Geod`, padrão) e área UTM com
   divisão real ao longo do meridiano 36°E (Zonas UTM 36S `EPSG:32736` e 37S `EPSG:32737`).
 - Módulo de proveniência e citação científica (`geomoz.citation`):
-  `get_dataset_provenance()`, `cite_dataset()` (APA e BibTeX) e `cite_geomoz()`,
+  `get_provenance()` e `cite(target="geomoz", fmt="apa" | "bibtex")`,
   com fontes institucionais explícitas (INE Moçambique e MIREME / DNGM `https://mis.mireme.gov.mz/`).
+- Aliases concisos para a API pública: `list_geographies()`, `list_years()`,
+  `get_hierarchy()`, `plot_districts()`, `plot_hierarchy()`, `plot_villages()`,
+  `plot_geology()` e `compare_maps()` (mantendo total compatibilidade com os nomes anteriores).
 - Suporte opcional à simplificação topológica (`simplify_tolerance`) nas funções
   `read_province`, `read_district`, `read_admin_post` e `read_geology`.
 - Variável de ambiente `GEOMOZ_CACHE_DIR` para controlar o diretório unificado de cache.

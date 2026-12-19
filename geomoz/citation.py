@@ -29,14 +29,14 @@ def _resolve_dataset_rows(dataset: str) -> pd.DataFrame:
     return matched
 
 
-def get_dataset_provenance(dataset: str = "all") -> pd.DataFrame:
-    """Return a clean provenance table for one or all GeoMoz datasets.
+def get_provenance(dataset: str = "all") -> pd.DataFrame:
+    """Return a provenance table for one or all GeoMoz datasets.
 
     Parameters
     ----------
     dataset : str, optional
-        Dataset name (e.g., ``"province"``, ``"geology"``), geography label
-        (e.g., ``"Geology"``), reader function name, or ``"all"`` (default).
+        Dataset name (e.g., ``"province"``, ``"geology"``), geography label,
+        reader function name, or ``"all"`` (default).
 
     Returns
     -------
@@ -49,14 +49,15 @@ def get_dataset_provenance(dataset: str = "all") -> pd.DataFrame:
     return rows[cols].reset_index(drop=True)
 
 
-def cite_dataset(dataset: str = "all", fmt: str = "apa") -> str:
-    """Return reproducible APA or BibTeX citations for GeoMoz datasets.
+def cite(target: str = "geomoz", fmt: str = "apa") -> str:
+    """Return a reproducible APA or BibTeX citation for GeoMoz or its datasets.
 
     Parameters
     ----------
-    dataset : str, optional
-        Dataset identifier (``"province"``, ``"district"``, ``"admin_post"``,
-        ``"village"``, ``"geology"``, or ``"all"``). Default ``"all"``.
+    target : str, optional
+        What to cite: ``"geomoz"`` (default, cites the software package),
+        a dataset name (``"province"``, ``"district"``, ``"admin_post"``,
+        ``"village"``, ``"geology"``), or ``"all"`` (all datasets).
     fmt : {"apa", "bibtex"}, optional
         Citation output format. Default ``"apa"``.
 
@@ -64,40 +65,27 @@ def cite_dataset(dataset: str = "all", fmt: str = "apa") -> str:
     -------
     str
         Formatted citation string ready for scientific manuscripts.
+
+    Examples
+    --------
+    >>> import geomoz
+    >>> print(geomoz.cite())
+    >>> print(geomoz.cite("geology", "bibtex"))
+    >>> print(geomoz.cite("all", "bibtex"))
     """
     fmt_norm = fmt.strip().lower()
     if fmt_norm not in ("apa", "bibtex"):
         raise ValueError("fmt must be 'apa' or 'bibtex'")
 
-    rows = _resolve_dataset_rows(dataset)
-    col = "citation_apa" if fmt_norm == "apa" else "citation_bibtex"
-    separator = "\n\n"
-    return separator.join(rows[col].tolist())
+    if target.strip().lower() == "geomoz":
+        from . import __version__
 
-
-def cite_geomoz(fmt: str = "apa") -> str:
-    """Return a formatted APA or BibTeX citation for the GeoMoz Python package.
-
-    Parameters
-    ----------
-    fmt : {"apa", "bibtex"}, optional
-        Citation output format. Default ``"apa"``.
-
-    Returns
-    -------
-    str
-        Formatted software citation string.
-    """
-    from . import __version__
-
-    fmt_norm = fmt.strip().lower()
-    if fmt_norm == "apa":
-        return (
-            f"Traquinho, H. G. F. (2026). GeoMoz: Geospatial data library for "
-            f"Mozambique (Version {__version__}) [Computer software]. "
-            "GEOLÍTHICA. https://github.com/geolithicamz-hub/geomoz"
-        )
-    if fmt_norm == "bibtex":
+        if fmt_norm == "apa":
+            return (
+                f"Traquinho, H. G. F. (2026). GeoMoz: Geospatial data library for "
+                f"Mozambique (Version {__version__}) [Computer software]. "
+                "GEOLÍTHICA. https://github.com/geolithicamz-hub/geomoz"
+            )
         return (
             "@software{traquinho_geomoz_2026,\n"
             "  author    = {Traquinho, H{\\'e}lder Gon{\\c{c}}alves F{\\'e}lix},\n"
@@ -108,4 +96,7 @@ def cite_geomoz(fmt: str = "apa") -> str:
             "  url       = {https://github.com/geolithicamz-hub/geomoz}\n"
             "}"
         )
-    raise ValueError("fmt must be 'apa' or 'bibtex'")
+
+    rows = _resolve_dataset_rows(target)
+    col = "citation_apa" if fmt_norm == "apa" else "citation_bibtex"
+    return "\n\n".join(rows[col].tolist())

@@ -39,7 +39,7 @@ Mozambique extends from approximately **30.2°E to 40.9°E**, straddling the **3
 - `link_district_province(code_province="all", name_province=None, how="left", spatial=False)`
 - `link_admin_post_district(code_district="all", name_district=None, how="left", spatial=False)`
 - `link_village_district(code_district="all", name_district=None, how="left", spatial=False)`
-- `get_hierarchical_data(code_province=None, name_province=None, include_villages=False, spatial=False)`
+- `get_hierarchy(code_province=None, name_province=None, include_villages=False, spatial=False)` (alias of `get_hierarchical_data`)
 - `geology_by_province(code_province=None, name_province=None, how="intersection", **geology_filters)`
 - `geology_by_district(code_district=None, name_district=None, how="intersection", **geology_filters)`
 - `geology_by_admin_post(code_admin_post=None, name_admin_post=None, how="intersection", **geology_filters)`
@@ -55,13 +55,14 @@ Every built-in dataset carries structured institutional provenance:
 import geomoz
 
 # Tabular provenance summary (source, URL, year, CRS, license)
-prov = geomoz.get_dataset_provenance()
+prov = geomoz.get_provenance()
 print(prov[["name", "year", "source", "source_url"]])
 
 # Citations ready for manuscripts
-print(geomoz.cite_dataset("geology", fmt="apa"))
-print(geomoz.cite_dataset("geology", fmt="bibtex"))
-print(geomoz.cite_geomoz("bibtex"))
+print(geomoz.cite())                      # GeoMoz software (APA)
+print(geomoz.cite("geology", "apa"))      # MIREME/DNGM geology (APA)
+print(geomoz.cite("geology", "bibtex"))   # MIREME/DNGM geology (BibTeX)
+print(geomoz.cite("all", "bibtex"))       # All datasets (BibTeX)
 ```
 
 Primary institutional sources:
@@ -84,4 +85,4 @@ Query caches (`geomoz.utils.cache.CachedGeoMoz` and `@cached`) serialize `GeoDat
 
 ## 5. Visualization Helpers (`geomoz[viz]`)
 
-Plotting helpers (`plot_provinces`, `plot_districts_by_province`, `plot_administrative_hierarchy`, `plot_villages_with_names`, `plot_geology_by_area`, `create_comparison_plot`, `quick_map`) are lazily loaded via PEP 562 so importing `geomoz` never requires `matplotlib`.
+Plotting helpers (`plot_provinces`, `plot_districts`, `plot_hierarchy`, `plot_villages`, `plot_geology`, `compare_maps`, `quick_map`, plus legacy full names) are lazily loaded via PEP 562 so importing `geomoz` never requires `matplotlib`.

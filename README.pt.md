@@ -47,7 +47,8 @@ geo_tete = geomoz.geology_by_province(name_province="Tete")
 print(f"Polígonos geológicos em Tete: {len(geo_tete)}")
 
 # Obter citação científica formatada dos dados (APA ou BibTeX)
-print(geomoz.cite_dataset("geology", fmt="apa"))
+print(geomoz.cite("geology", "apa"))
+print(geomoz.get_provenance())
 ```
 
 ---
