@@ -216,6 +216,15 @@ def generate_figure(
     fig.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
+    # Export reproducible tabular benchmark results alongside Figure 1
+    from geomoz.catalog import DEFAULT_DATA_REVISION
+
+    bench_export = bench.sort_values("geodesic_km2", ascending=False).copy()
+    bench_export["data_revision"] = DEFAULT_DATA_REVISION
+    csv_path = output_path.parent / "benchmark_results.csv"
+    bench_export.to_csv(csv_path, index=False, float_format="%.6f")
+    print(f"Benchmark CSV saved to: {csv_path}")
+
     stats = {
         "max_naive_err_pct": float(bench["err_naive_pct"].max()),
         "max_naive_prov": str(bench.iloc[-1]["Provincia"]),
