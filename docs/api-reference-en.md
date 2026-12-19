@@ -61,7 +61,26 @@ Mozambique extends from approximately **30.2°E to 40.9°E**, straddling the **3
 
 ---
 
-## 3. Provenance & Reproducible Citations
+## 3. License-Compliant Local Loaders (`load_wdpa`)
+
+Datasets whose upstream licenses restrict third-party redistribution (such as UNEP-WCMC's Protected Planet / WDPA) are supported via local loaders rather than mirrored on Hugging Face:
+
+```python
+import geomoz
+
+parks = geomoz.load_wdpa(
+    "WDPA_WDOECM_Dec2026_Public_MOZ.gdb",
+    desig_eng="National Park",
+    province="Zambézia",
+)
+print(geomoz.cite("wdpa", "bibtex"))
+```
+
+See [Data Provenance & Licensing Policy](data-provenance.md) for full details.
+
+---
+
+## 4. Provenance & Reproducible Citations
 
 Every built-in dataset carries structured institutional provenance:
 
@@ -85,7 +104,7 @@ Primary institutional sources:
 
 ---
 
-## 4. Unified Local Cache
+## 5. Unified Local Cache
 
 GeoMoz stores downloaded source GeoPackages and cached query results under a single root directory (`~/.cache/geomoz`), which can be overridden for reproducible or containerized environments via:
 
@@ -97,6 +116,6 @@ Query caches (`geomoz.utils.cache.CachedGeoMoz` and `@cached`) serialize `GeoDat
 
 ---
 
-## 5. Visualization Helpers (`geomoz[viz]`)
+## 6. Visualization Helpers (`geomoz[viz]`)
 
 Plotting helpers (`plot_provinces`, `plot_districts`, `plot_hierarchy`, `plot_villages`, `plot_geology`, `compare_maps`, `quick_map`, plus legacy full names) are lazily loaded via PEP 562 so importing `geomoz` never requires `matplotlib`.

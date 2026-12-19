@@ -13,6 +13,9 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
   `geoscience`, `environment`, `infrastructure`), integrando 6 novas camadas
   oficiais curadas: `soils` (INIA/IIAM 1995), `basins` e `rivers` (DNGRH 2015),
   `protected_areas` (BIOFUND 2021), `health` (MISAU 2020) e `schools` (MEC 2022).
+- Leitor local compatível com licenças restritivas `geomoz.load_wdpa(path, province=..., iucn_cat=..., desig_eng=...)`
+  para bases oficiais WDPA / Protected Planet (UNEP-WCMC & IUCN), com citação automática via `geomoz.cite("wdpa")`.
+- Documentação expandida em inglês: `docs/tutorials-en.md` e `docs/data-provenance.md`.
 - Pipeline reproduzível de limpeza topológica, normalização e empacotamento
   GeoPackage em `scripts/prepare_datasets.py`.
 - Cálculo de área rigoroso em `calculate_area(gdf, unit="km2", method="geodesic" | "utm")`:

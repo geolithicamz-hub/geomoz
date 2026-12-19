@@ -72,7 +72,9 @@ Use `geomoz.read("<camada>")` ou os atalhos `read_*()` para carregar qualquer um
 
 ## Documentação
 
+- **[Tutoriais Científicos (English)](docs/tutorials-en.md)** — Exemplos completos (UTM 36S/37S, multi-domínio, WDPA, citações)
 - **[API Reference (English)](docs/api-reference-en.md)** — Referência técnica em inglês
+- **[Proveniência e Licenciamento de Dados](docs/data-provenance.md)** — Fontes oficiais, política WDPA e registo de limpeza ETL
 - **[Guia Completo](docs/guia-completo.md)** — Documentação detalhada em português
 - **[Tutorial Educativo](docs/tutorial.md)** — Guia passo a passo
 - **[Referência Rápida](docs/referencia-rapida.md)** — Consulta rápida

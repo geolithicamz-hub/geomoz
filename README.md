@@ -23,6 +23,7 @@ Inspired by [`geobr`](https://github.com/ipeaGIT/geobr) (Brazil), GeoMoz lowers 
 - **Standardized Geodata Access:** Download and load Mozambique administrative and geological layers directly as `geopandas.GeoDataFrame` objects in `EPSG:4326` (WGS 84), automatically cached locally via Hugging Face.
 - **Cross-UTM-Zone Area Rigor (36S / 37S):** Mozambique spans UTM Zone 36S (`EPSG:32736`, 30°E–36°E) and UTM Zone 37S (`EPSG:32737`, 36°E–42°E). `calculate_area()` provides exact WGS 84 ellipsoidal geodesic area (`method="geodesic"`, default) and meridian-split planar UTM area (`method="utm"`), splitting geometries along 36°E before projecting.
 - **Hierarchical & Geological Spatial Operations:** Link administrative tiers (`link_district_province`, `link_admin_post_district`, `link_village_district`, `get_hierarchy`) and clip lithostratigraphic units to administrative or custom study areas (`geology_by_province`, `geology_by_district`, `geology_by_admin_post`, `geology_by_area`).
+- **License-Aware External Loaders:** Load user-downloaded datasets with redistribution restrictions locally — such as official Protected Planet / WDPA geodatabases via `geomoz.load_wdpa()` — with geometry validation, province clipping, and mandatory citations.
 - **Reproducible Provenance & Citations:** Inspect primary institutional metadata with `get_provenance()` and generate APA or BibTeX references for GeoMoz or any dataset with `cite()`.
 - **Safe Unified Local Cache:** All downloaded datasets and query caches live under `~/.cache/geomoz` (configurable via `GEOMOZ_CACHE_DIR`) using open GeoPackage (`.gpkg`) storage.
 
@@ -99,7 +100,9 @@ Use `geomoz.get_provenance()` to inspect full source URLs, years, and licensing 
 ## Documentation
 
 ### English
-- **[API Reference & Scientific Workflows](docs/api-reference-en.md)** — Core API, cross-UTM area computation, caching, and provenance
+- **[Scientific Tutorials (English)](docs/tutorials-en.md)** — End-to-end workflows (cross-UTM area benchmark, multi-domain GIS, WDPA, citations)
+- **[API Reference](docs/api-reference-en.md)** — Core API, `read()`, `load_wdpa()`, spatial tools, and caching
+- **[Data Provenance & Licensing](docs/data-provenance.md)** — Institutional sources, license policy, and ETL cleaning log
 - **[Contributing Guidelines](CONTRIBUTING.md)** — How to contribute, report issues, and run the test suite
 - **[Code of Conduct](CODE_OF_CONDUCT.md)** — Community participation standards
 - **[Changelog](CHANGELOG.md)** — Version history
