@@ -545,25 +545,156 @@ def test_geopackage_cache_hit_and_clear(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Offline plotting tests (Agg backend)
+# Offline plotting tests (Agg backend) — all 7 plot helpers
 # ---------------------------------------------------------------------------
 
 def test_plot_helpers_offline(synthetic_data_dir, tmp_path):
     import matplotlib
 
     matplotlib.use("Agg")
-    from geomoz.plot_utils import create_comparison_plot, plot_geology_by_area, quick_map
+    import matplotlib.pyplot as plt
 
     provs = geomoz.read_province()
+
+    # 1. quick_map
     out_png = tmp_path / "quick.png"
-    ax = quick_map(provs, column="Provincia", save_path=str(out_png), show=False)
+    ax = geomoz.quick_map(provs, column="Provincia", save_path=str(out_png), show=False)
     assert ax is not None
     assert out_png.exists()
 
-    axes = create_comparison_plot(
+    # 2. plot_provinces
+    ax_p = geomoz.plot_provinces(show_names=True, show=False)
+    assert ax_p is not None
+
+    # 3. plot_districts (short alias for plot_districts_by_province)
+    ax_d = geomoz.plot_districts("Tete", show_names=True)
+    assert ax_d is not None
+
+    # 4. plot_hierarchy (short alias for plot_administrative_hierarchy)
+    axes_h = geomoz.plot_hierarchy("Tete")
+    assert axes_h is not None
+
+    # 5. plot_villages (short alias for plot_villages_with_names)
+    ax_v = geomoz.plot_villages("Tete Sede")
+    assert ax_v is not None
+
+    # 6. plot_geology (short alias for plot_geology_by_area)
+    ax_g = geomoz.plot_geology(provs.iloc[[0]], column="SUITE")
+    assert ax_g is not None
+
+    # 7. compare_maps (short alias for create_comparison_plot)
+    axes_c = geomoz.compare_maps(
         [provs.iloc[[0]], provs.iloc[[1]]], ["Tete", "Zambézia"]
     )
-    assert axes is not None
+    assert axes_c is not None
 
-    geo_ax = plot_geology_by_area(provs.iloc[[0]], column="SUITE")
-    assert geo_ax is not None
+    # Invalid lazy attribute raises AttributeError
+    with pytest.raises(AttributeError):
+        _ = geomoz.nonexistent_plot_helper
+
+    plt.close("all")
+
+
+# ---------------------------------------------------------------------------
+# License-compliant local WDPA loader tests (offline)
+# ---------------------------------------------------------------------------
+
+def test_load_wdpa_offline_and_citation(synthetic_data_dir, tmp_path):
+    wdpa_gdf = gpd.GeoDataFrame(
+        {
+            "SITE_ID": [1001, 1002],
+            "NAME": ["Gorongosa", "Gilé"],
+            "DESIG_ENG": ["National Park", "National Reserve"],
+            "IUCN_CAT": ["II", "IV"],
+            "STATUS_YR": [1960, 1932],
+            "geometry": [
+                Polygon([(32.5, -16.1), (33.4, -16.1), (33.4, -15.4), (32.5, -15.4)]),
+                Polygon([(35.5, -17.1), (36.5, -17.1), (36.5, -16.2), (35.5, -16.2)]),
+            ],
+        },
+        crs="EPSG:4326",
+    )
+    wdpa_path = tmp_path / "wdpa_moz.gpkg"
+    wdpa_gdf.to_file(wdpa_path, driver="GPKG")
+
+    all_pa = geomoz.load_wdpa(wdpa_path)
+    assert len(all_pa) == 2
+    assert all_pa.crs.to_epsg() == 4326
+
+    cat_ii = geomoz.load_wdpa(wdpa_path, iucn_cat="ii")
+    assert len(cat_ii) == 1
+    assert cat_ii.iloc[0]["NAME"] == "Gorongosa"
+
+    parks = geomoz.load_wdpa(wdpa_path, desig_eng="national reserve")
+    assert len(parks) == 1
+    assert parks.iloc[0]["NAME"] == "Gilé"
+
+    zamb_pa = geomoz.load_wdpa(wdpa_path, province="Zambézia", simplify_tolerance=0.01)
+    assert len(zamb_pa) == 1
+    assert zamb_pa.iloc[0]["NAME"] == "Gilé"
+
+    with pytest.raises(FileNotFoundError):
+        geomoz.load_wdpa(tmp_path / "does_not_exist.gdb")
+
+    with pytest.raises(ValueError, match="positive"):
+        geomoz.load_wdpa(wdpa_path, simplify_tolerance=-1.0)
+
+    # WDPA provenance and citation
+    wdpa_prov = geomoz.get_provenance("wdpa")
+    assert len(wdpa_prov) == 1
+    assert "protectedplanet.net" in wdpa_prov.iloc[0]["source_url"]
+    assert "UNEP-WCMC" in geomoz.cite("wdpa", "apa")
+    assert "@misc{unep_wcmc_wdpa_moz_2026" in geomoz.cite("wdpa", "bibtex")
+
+
+# ---------------------------------------------------------------------------
+# Full coverage: CachedGeoMoz, legacy utils, and all geomoz.read() branches
+# ---------------------------------------------------------------------------
+
+def test_read_all_delegation_branches(synthetic_data_dir):
+    assert len(geomoz.read("province", province="Tete")) == 1
+    assert len(geomoz.read("district", province="Zambézia")) == 1
+    assert len(geomoz.read("admin_post", province="Nampula")) == 1
+    assert len(geomoz.read("village", province="Tete")) == 1
+    assert len(geomoz.read("geology", SUITE="Malema")) == 1
+
+    with pytest.raises(ValueError, match="not found"):
+        geomoz.read("soils", INVALID_COLUMN="foo")
+
+
+def test_cached_geomoz_and_utils(synthetic_data_dir, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("GEOMOZ_CACHE_DIR", str(tmp_path))
+
+    assert len(cache_mod.CachedGeoMoz.read_province(name_province="Tete")) == 1
+    assert len(cache_mod.CachedGeoMoz.read_district(name_district="Mocuba")) == 1
+    assert len(cache_mod.CachedGeoMoz.read_admin_post(name_admin_post="Tete Sede")) == 1
+    assert len(cache_mod.CachedGeoMoz.read_village(name_village="Moatize Vila")) == 1
+    assert len(cache_mod.CachedGeoMoz.read_geology(code_geology=1)) == 1
+
+    cache_mod.print_cache_info()
+    out = capsys.readouterr().out
+    assert "GeoMoz Query Cache Information" in out
+
+    # Legacy metadata utilities
+    from geomoz.utils import (
+        advanced_download_gpkg,
+        download_gpkg,
+        select_metadata,
+        validate_code,
+        validate_name,
+    )
+
+    meta = select_metadata("province", year=2017)
+    assert validate_code("1", meta) == "01"
+    assert validate_name("  Tete  ", meta) == "Tete"
+    assert len(download_gpkg(meta, code="01")) == 1
+    assert len(advanced_download_gpkg(meta, Provincia="Tete")) == 1
+
+    with pytest.raises(ValueError):
+        select_metadata("province", year=1900)
+
+
+def test_every_public_export_is_callable_and_importable():
+    for name in geomoz.__all__:
+        obj = getattr(geomoz, name)
+        assert callable(obj), f"Export '{name}' is not callable"

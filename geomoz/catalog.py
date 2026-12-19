@@ -411,10 +411,53 @@ DATASET_CATALOG = [
 
 VALID_DOMAINS = ("admin", "geoscience", "environment", "infrastructure")
 
+# External datasets supported via local user-downloaded loaders (not redistributed
+# on Hugging Face due to upstream license restrictions, e.g. UNEP-WCMC WDPA terms).
+EXTERNAL_SOURCES = {
+    "wdpa": {
+        "name": "wdpa",
+        "domain": "environment",
+        "function": "load_wdpa",
+        "geography": "Protected Areas (WDPA)",
+        "filename": "WDPA_WDOECM_*_Public_MOZ.gdb",
+        "year": 2026,
+        "crs": "EPSG:4326",
+        "geometry_type": "MultiPolygon",
+        "code_column": "SITE_ID",
+        "name_column": "NAME",
+        "province_column": None,
+        "source": "UNEP-WCMC and IUCN — Protected Planet (WDPA)",
+        "source_url": "https://www.protectedplanet.net/country/MOZ",
+        "license": "Non-commercial; no third-party redistribution (user downloads locally)",
+        "description": (
+            "World Database on Protected Areas (WDPA) profile for Mozambique "
+            "(64 sites across IUCN categories II–VI; loaded locally via load_wdpa)"
+        ),
+        "citation_apa": (
+            "UNEP-WCMC. (2026). Protected Area Profile for Mozambique from the "
+            "World Database on Protected Areas, December 2026. Available at: "
+            "www.protectedplanet.net"
+        ),
+        "citation_bibtex": (
+            "@misc{unep_wcmc_wdpa_moz_2026,\n"
+            "  author       = {{UNEP-WCMC and IUCN}},\n"
+            "  title        = {{Protected Area Profile for Mozambique from the World Database on Protected Areas, December 2026}},\n"
+            "  year         = {2026},\n"
+            "  publisher    = {UNEP-WCMC and IUCN, Cambridge, UK},\n"
+            "  url          = {https://www.protectedplanet.net/country/MOZ},\n"
+            "  note         = {Loaded locally via GeoMoz load\\_wdpa(); subject to Protected Planet Terms and Conditions}\n"
+            "}"
+        ),
+    }
+}
 
-def get_catalog() -> pd.DataFrame:
-    """Return the full GeoMoz dataset catalog as a DataFrame."""
-    return pd.DataFrame(DATASET_CATALOG)
+
+def get_catalog(include_external: bool = False) -> pd.DataFrame:
+    """Return the GeoMoz dataset catalog as a DataFrame."""
+    records = list(DATASET_CATALOG)
+    if include_external:
+        records.extend(EXTERNAL_SOURCES.values())
+    return pd.DataFrame(records)
 
 
 def list_datasets(domain: Optional[str] = None) -> pd.DataFrame:

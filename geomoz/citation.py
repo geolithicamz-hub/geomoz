@@ -4,17 +4,17 @@ Dataset provenance and reproducible citation utilities for GeoMoz.
 
 import pandas as pd
 
-from .utils.utils import load_metadata
+from .catalog import get_catalog
 
 
 def _resolve_dataset_rows(dataset: str) -> pd.DataFrame:
     """Resolve a dataset selector (``'all'``, name, geography, or function)."""
-    metadata = load_metadata()
     key = dataset.strip().lower()
 
     if key == "all":
-        return metadata
+        return get_catalog(include_external=False)
 
+    metadata = get_catalog(include_external=True)
     mask = (
         (metadata["name"].str.lower() == key)
         | (metadata["geography"].str.lower() == key)
