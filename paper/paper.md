@@ -9,7 +9,7 @@ tags:
   - open science
   - reproducible research
 authors:
-  - name: Hélder Gonçalves Félix Traquinho
+  - name: Hélder Gonçalves Félix
     orcid: 0009-0002-7567-5654
     affiliation: "1"
 affiliations:

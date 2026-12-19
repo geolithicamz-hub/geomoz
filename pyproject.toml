@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 
 authors = [
-    { name = "Hélder Gonçalves Félix Traquinho", email = "heltrakinho@gmail.com" }
+    { name = "Hélder Gonçalves Félix", email = "heltrakinho@gmail.com" }
 ]
 
 license = { text = "MIT" }

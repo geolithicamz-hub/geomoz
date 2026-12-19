@@ -498,8 +498,8 @@ def test_provenance_and_citations():
     assert "@misc{misau_mozambique_health_2020" in bib_all
     assert "@misc{mec_mozambique_schools_2022" in bib_all
 
-    assert "Traquinho" in cite()
-    assert "@software{traquinho_geomoz_2026" in cite("geomoz", "bibtex")
+    assert "Félix" in cite()
+    assert "@software{felix_geomoz_2026" in cite("geomoz", "bibtex")
 
     with pytest.raises(ValueError, match="Unknown dataset"):
         cite("nonexistent")

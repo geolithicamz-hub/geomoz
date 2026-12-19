@@ -8,7 +8,7 @@ cross-UTM-zone spatial utilities, and reproducible dataset provenance.
 """
 
 __version__ = "0.2.0"
-__author__ = "Hélder Gonçalves Félix Traquinho"
+__author__ = "Hélder Gonçalves Félix"
 
 # Unified universal reader, domain catalog, and license-compliant local loaders
 from .catalog import list_datasets

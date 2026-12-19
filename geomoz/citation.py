@@ -92,13 +92,13 @@ def cite(target: str = "geomoz", fmt: str = "apa") -> str:
 
         if fmt_norm == "apa":
             return (
-                f"Traquinho, H. G. F. (2026). GeoMoz: Geospatial data library for "
+                f"Félix, H. G. (2026). GeoMoz: Geospatial data library for "
                 f"Mozambique (Version {__version__}) [Computer software]. "
                 "GEOLÍTHICA. https://github.com/geolithicamz-hub/geomoz"
             )
         return (
-            "@software{traquinho_geomoz_2026,\n"
-            "  author    = {Traquinho, H{\\'e}lder Gon{\\c{c}}alves F{\\'e}lix},\n"
+            "@software{felix_geomoz_2026,\n"
+            "  author    = {F{\\'e}lix, H{\\'e}lder Gon{\\c{c}}alves},\n"
             "  title     = {{GeoMoz: Geospatial Data Library for Mozambique}},\n"
             f"  version   = {{{__version__}}},\n"
             "  year      = {2026},\n"

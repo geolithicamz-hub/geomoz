@@ -3,8 +3,8 @@ title: "GeoMoz: Geospatial Data Library for Mozambique"
 message: "If you use GeoMoz in your research, please cite both the software and the primary institutional data sources."
 type: software
 authors:
-  - family-names: Traquinho
-    given-names: "Hélder Gonçalves Félix"
+  - family-names: Félix
+    given-names: "Hélder Gonçalves"
     email: heltrakinho@gmail.com
     orcid: "https://orcid.org/0009-0002-7567-5654"
     affiliation: "GEOLÍTHICA, Maputo, Mozambique"

@@ -3,7 +3,7 @@ Type: Package
 Title: Geospatial Data for Mozambique
 Version: 0.1.0
 Authors@R: c(
-    person("Hélder Gonçalves Félix", "Traquinho",
+    person("Hélder Gonçalves", "Félix",
            email = "heltrakinho@gmail.com",
            role = c("aut", "cre"),
            comment = c(ORCID = "0009-0002-7567-5654")),
