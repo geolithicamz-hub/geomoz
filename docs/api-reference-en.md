@@ -4,9 +4,23 @@ This guide documents the public Python API of **GeoMoz (`v0.2.0`)**, focusing on
 
 ---
 
-## 1. Dataset Readers
+## 1. Unified Reader & Domain Catalog
 
-All reader functions download GeoPackages from `geolithicamz/geomoz-data` on Hugging Face on first use, cache them locally, and return a `geopandas.GeoDataFrame` in `EPSG:4326` (WGS 84).
+GeoMoz organizes all 11 official datasets across four scientific domains (`admin`, `geoscience`, `environment`, `infrastructure`) and provides a single universal reader:
+
+```python
+import geomoz
+
+geomoz.list_datasets()                      # Full 11-dataset catalog
+geomoz.list_datasets("geoscience")          # geology, soils, basins, rivers
+
+soils  = geomoz.read("soils", province="Tete")
+basins = geomoz.read("basins", province="Zambézia")
+health = geomoz.read("health", province="Zambézia")
+schools = geomoz.read("schools", province="Maputo Cidade", Abreviacao="ESG1")
+```
+
+All `geobr`-style shortcut functions remain supported and delegate through the same standardized pipeline (`EPSG:4326`, local Hugging Face caching):
 
 | Function | Primary Parameters | Available Years |
 | :--- | :--- | :--- |

@@ -146,6 +146,49 @@ def synthetic_data_dir(tmp_path, monkeypatch):
     villages.to_file(file_map["village_2017.gpkg"], driver="GPKG")
     geology.to_file(file_map["geology_2006.gpkg"], driver="GPKG")
 
+    # Tier-1 domain synthetic GeoPackages for geomoz.read() tests
+    soils = gpd.GeoDataFrame(
+        {
+            "MOSOEQA": ["Rl", "Fa"],
+            "AGRUP_SOLO": ["Solos rioliticos", "Ferralic Arenosols"],
+            "CLASS_FAO": ["Eutric Leptosol", "Ferralic Arenosols"],
+            "PROFUNDIDADE": ["Raso", "Profundo"],
+            "geometry": [
+                Polygon([(32.3, -16.1), (33.6, -16.1), (33.6, -15.4), (32.3, -15.4)]),
+                Polygon([(35.4, -17.1), (36.7, -17.1), (36.7, -16.3), (35.4, -16.3)]),
+            ],
+        },
+        crs="EPSG:4326",
+    )
+    basins = gpd.GeoDataFrame(
+        {
+            "Nome": ["ZAMBEZE", "LICUNGO"],
+            "AreaKm2": [10000.0, 5000.0],
+            "geometry": [
+                Polygon([(32.1, -16.4), (33.8, -16.4), (33.8, -15.2), (32.1, -15.2)]),
+                Polygon([(35.2, -17.4), (36.8, -17.4), (36.8, -16.1), (35.2, -16.1)]),
+            ],
+        },
+        crs="EPSG:4326",
+    )
+    health = gpd.GeoDataFrame(
+        {
+            "facility_id": [1, 2],
+            "Provincia": ["Tete", "Zambézia"],
+            "Facility_n": ["Hospital Provincial de Tete", "Centro de Saúde Mocuba"],
+            "Facility_t": ["Hospital Provincial", "Centro de Saúde Rural II"],
+            "geometry": [Point(32.8, -15.8), Point(36.1, -16.7)],
+        },
+        crs="EPSG:4326",
+    )
+
+    file_map["soils_1995.gpkg"] = tmp_path / "soils_1995.gpkg"
+    file_map["basins_2015.gpkg"] = tmp_path / "basins_2015.gpkg"
+    file_map["health_2020.gpkg"] = tmp_path / "health_2020.gpkg"
+    soils.to_file(file_map["soils_1995.gpkg"], driver="GPKG")
+    basins.to_file(file_map["basins_2015.gpkg"], driver="GPKG")
+    health.to_file(file_map["health_2020.gpkg"], driver="GPKG")
+
     def fake_get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> str:
         if filename not in file_map:
             raise FileNotFoundError(filename)
@@ -153,6 +196,7 @@ def synthetic_data_dir(tmp_path, monkeypatch):
 
     # Patch every reader module via sys.modules (geomoz.<name> is shadowed by the function)
     for mod_name in (
+        "geomoz.read",
         "geomoz.read_province",
         "geomoz.read_district",
         "geomoz.read_admin_post",
@@ -171,12 +215,47 @@ def synthetic_data_dir(tmp_path, monkeypatch):
 
 def test_package_all_has_no_duplicates():
     assert len(geomoz.__all__) == len(set(geomoz.__all__))
+    assert "read" in geomoz.__all__
+    assert "list_datasets" in geomoz.__all__
     assert "cite" in geomoz.__all__
     assert "get_provenance" in geomoz.__all__
     assert "get_hierarchy" in geomoz.__all__
     assert geomoz.list_geographies is geomoz.list_available_geographies
     assert geomoz.list_years is geomoz.list_available_years
     assert geomoz.__version__ == "0.2.0"
+
+
+def test_unified_read_and_catalog(synthetic_data_dir):
+    all_ds = geomoz.list_datasets()
+    assert len(all_ds) == 11
+    assert set(all_ds["domain"]) == {"admin", "geoscience", "environment", "infrastructure"}
+
+    geo_ds = geomoz.list_datasets("geoscience")
+    assert set(geo_ds["name"]) == {"geology", "soils", "basins", "rivers"}
+
+    with pytest.raises(ValueError, match="Unknown domain"):
+        geomoz.list_datasets("astronomy")
+
+    # Attribute-based province filtering on infrastructure layer
+    h_tete = geomoz.read("health", province="Tete")
+    assert len(h_tete) == 1
+    assert h_tete.iloc[0]["Facility_n"] == "Hospital Provincial de Tete"
+
+    # Spatial clipping by province on geoscience layer without Provincia column
+    b_zamb = geomoz.read("basins", province="Zambézia")
+    assert len(b_zamb) == 1
+    assert b_zamb.iloc[0]["Nome"] == "LICUNGO"
+
+    # Column keyword filter on soils
+    s_lept = geomoz.read("soils", CLASS_FAO="Eutric Leptosol")
+    assert len(s_lept) == 1
+    assert s_lept.iloc[0]["MOSOEQA"] == "Rl"
+
+    # Year & unknown dataset validation
+    with pytest.raises(ValueError, match="Unknown dataset"):
+        geomoz.read("nonexistent")
+    with pytest.raises(ValueError, match="not available"):
+        geomoz.read("soils", year=2024)
 
 
 # ---------------------------------------------------------------------------
@@ -397,18 +476,27 @@ def test_geology_spatial_clips_and_hierarchy(synthetic_data_dir):
 
 def test_provenance_and_citations():
     prov = get_provenance()
-    assert len(prov) == 5
+    assert len(prov) == 11
     geo_row = prov[prov["name"] == "geology"].iloc[0]
     assert geo_row["source_url"] == "https://mis.mireme.gov.mz/"
     assert "MIREME" in geo_row["source"]
+
+    soils_row = prov[prov["name"] == "soils"].iloc[0]
+    assert soils_row["source_url"] == "https://dataportal.co.mz/dataset/116"
 
     apa_geo = cite("geology", fmt="apa")
     assert "https://mis.mireme.gov.mz/" in apa_geo
     assert "2006" in apa_geo
 
+    bib_soils = cite("soils", fmt="bibtex")
+    assert "@misc{inia_mozambique_soils_1995" in bib_soils
+
     bib_all = cite("all", fmt="bibtex")
     assert "@misc{ine_mozambique_province_2017" in bib_all
     assert "@misc{mireme_dngm_geology_2006" in bib_all
+    assert "@misc{dngrh_mozambique_basins_2015" in bib_all
+    assert "@misc{misau_mozambique_health_2020" in bib_all
+    assert "@misc{mec_mozambique_schools_2022" in bib_all
 
     assert "Traquinho" in cite()
     assert "@software{traquinho_geomoz_2026" in cite("geomoz", "bibtex")

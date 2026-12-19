@@ -10,7 +10,11 @@ cross-UTM-zone spatial utilities, and reproducible dataset provenance.
 __version__ = "0.2.0"
 __author__ = "Hélder Gonçalves Félix Traquinho"
 
-# Dataset reader functions
+# Unified universal reader and domain catalog
+from .catalog import list_datasets
+from .read import read
+
+# Dataset reader functions (geobr-style shortcuts)
 from .read_province import read_province
 from .read_district import read_district
 from .read_admin_post import read_admin_post
@@ -92,6 +96,9 @@ def __dir__():
 
 
 __all__ = [
+    # Universal reader and catalog
+    "read",
+    "list_datasets",
     # Main read functions
     "read_province",
     "read_district",

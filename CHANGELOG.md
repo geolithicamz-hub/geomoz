@@ -8,6 +8,13 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 ## [0.2.0] - 2026-12-19
 
 ### Adicionado
+- Leitor universal conciso `geomoz.read(dataset, province=..., **filters)` e
+  catálogo por domínios `geomoz.list_datasets(domain=...)` (`admin`,
+  `geoscience`, `environment`, `infrastructure`), integrando 6 novas camadas
+  oficiais curadas: `soils` (INIA/IIAM 1995), `basins` e `rivers` (DNGRH 2015),
+  `protected_areas` (BIOFUND 2021), `health` (MISAU 2020) e `schools` (MEC 2022).
+- Pipeline reproduzível de limpeza topológica, normalização e empacotamento
+  GeoPackage em `scripts/prepare_datasets.py`.
 - Cálculo de área rigoroso em `calculate_area(gdf, unit="km2", method="geodesic" | "utm")`:
   suporta área geodésica elipsoidal WGS 84 (`pyproj.Geod`, padrão) e área UTM com
   divisão real ao longo do meridiano 36°E (Zonas UTM 36S `EPSG:32736` e 37S `EPSG:32737`).

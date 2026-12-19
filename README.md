@@ -58,33 +58,39 @@ pytest -m "not network" -v
 ```python
 import geomoz
 
-# 1. Load administrative boundaries (EPSG:4326)
-provinces = geomoz.read_province()
-tete = geomoz.read_province(name_province="Tete")
+# 1. Discover datasets by domain ("admin", "geoscience", "environment", "infrastructure")
+print(geomoz.list_datasets("geoscience"))
 
-# 2. Compute accurate areas across Mozambique's UTM 36S/37S boundary
+# 2. Load any layer with a single short call (EPSG:4326)
+provinces = geomoz.read("province")
+basins_zamb = geomoz.read("basins", province="Zambézia")
+health_zamb = geomoz.read("health", province="Zambézia")
+
+# 3. Compute accurate areas across Mozambique's UTM 36S/37S boundary
 provinces_area = geomoz.calculate_area(provinces, unit="km2", method="geodesic")
 print(provinces_area[["Provincia", "area_km2"]].sort_values("area_km2", ascending=False))
 
-# 3. Clip national geology (MIREME / DNGM) to a province
-geo_tete = geomoz.geology_by_province(name_province="Tete")
-print(f"Geological polygons in Tete: {len(geo_tete)}")
-
 # 4. Generate reproducible BibTeX citations for primary data sources
-print(geomoz.cite("geology", "bibtex"))
+print(geomoz.cite("soils", "bibtex"))
 ```
 
 ---
 
 ## Available Datasets & Provenance
 
-| Dataset | Function | Records | Year | CRS | Primary Source |
+| Domain | Dataset (`geomoz.read(...)`) | Records | Year | CRS | Primary Source |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Provinces** | `read_province()` | 11 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
-| **Districts** | `read_district()` | 161 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
-| **Administrative Posts** | `read_admin_post()` | 459 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
-| **Villages / Settlements** | `read_village()` | ~11,524 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
-| **National Geology** | `read_geology()` | ~50,000 | 2006 | `EPSG:4326` | [MIREME / DNGM (MIS)](https://mis.mireme.gov.mz/) |
+| `admin` | `province` / `read_province()` | 11 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
+| `admin` | `district` / `read_district()` | 161 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
+| `admin` | `admin_post` / `read_admin_post()` | 459 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
+| `admin` | `village` / `read_village()` | ~11,524 | 2017 | `EPSG:4326` | [INE Moçambique](https://www.ine.gov.mz/) |
+| `geoscience` | `geology` / `read_geology()` | ~50,000 | 2006 | `EPSG:4326` | [MIREME / DNGM (MIS)](https://mis.mireme.gov.mz/) |
+| `geoscience` | `soils` | 2,526 | 1995 | `EPSG:4326` | [INIA / IIAM (Data Portal MZ)](https://dataportal.co.mz/dataset/116) |
+| `geoscience` | `basins` | 58 | 2015 | `EPSG:4326` | [DNGRH (Data Portal MZ)](https://dataportal.co.mz/dataset/118) |
+| `geoscience` | `rivers` | 6,343 | 2015 | `EPSG:4326` | [DNGRH (Data Portal MZ)](https://dataportal.co.mz/dataset/120) |
+| `environment` | `protected_areas` | 33 | 2021 | `EPSG:4326` | [BIOFUND (Data Portal MZ)](https://dataportal.co.mz/dataset/8) |
+| `infrastructure` | `health` | 1,573 | 2020 | `EPSG:4326` | [MISAU (Data Portal MZ)](https://dataportal.co.mz/dataset/12) |
+| `infrastructure` | `schools` | 9,535 | 2022 | `EPSG:4326` | [MEC / MINEDH (Data Portal MZ)](https://dataportal.co.mz/dataset/32) |
 
 Use `geomoz.get_provenance()` to inspect full source URLs, years, and licensing notes programmatically.
 

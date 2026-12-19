@@ -55,13 +55,18 @@ print(geomoz.get_provenance())
 
 ## Dados Disponíveis
 
-| Dataset | Registos | Função | Fonte Primária |
-|---------|----------|--------|----------------|
-| **Províncias** | 11 | `read_province()` | INE Moçambique (2017) |
-| **Distritos** | 161 | `read_district()` | INE Moçambique (2017) |
-| **Postos Administrativos** | 459 | `read_admin_post()` | INE Moçambique (2017) |
-| **Aldeias / Povoações** | ~11.524 | `read_village()` | INE Moçambique (2017) |
-| **Geologia Nacional** | ~50.000 | `read_geology()` | [MIREME / DNGM (MIS)](https://mis.mireme.gov.mz/) (2006) |
+Use `geomoz.read("<camada>")` ou os atalhos `read_*()` para carregar qualquer uma das **11 camadas oficiais** em 4 domínios (`geomoz.list_datasets()`):
+
+| Domínio | Camada (`geomoz.read(...)`) | Registos | Ano | Fonte Primária |
+| :--- | :--- | :---: | :---: | :--- |
+| `admin` | `province`, `district`, `admin_post`, `village` | 11 / 161 / 459 / ~11.524 | 2017 | INE Moçambique |
+| `geoscience` | `geology` | ~50.000 | 2006 | [MIREME / DNGM (MIS)](https://mis.mireme.gov.mz/) |
+| `geoscience` | `soils` | 2.526 | 1995 | [INIA / IIAM (Data Portal MZ)](https://dataportal.co.mz/dataset/116) |
+| `geoscience` | `basins` | 58 | 2015 | [DNGRH (Data Portal MZ)](https://dataportal.co.mz/dataset/118) |
+| `geoscience` | `rivers` | 6.343 | 2015 | [DNGRH (Data Portal MZ)](https://dataportal.co.mz/dataset/120) |
+| `environment` | `protected_areas` | 33 | 2021 | [BIOFUND (Data Portal MZ)](https://dataportal.co.mz/dataset/8) |
+| `infrastructure` | `health` | 1.573 | 2020 | [MISAU (Data Portal MZ)](https://dataportal.co.mz/dataset/12) |
+| `infrastructure` | `schools` | 9.535 | 2022 | [MEC / MINEDH (Data Portal MZ)](https://dataportal.co.mz/dataset/32) |
 
 ---
 
