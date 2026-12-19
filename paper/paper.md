@@ -10,6 +10,7 @@ tags:
   - reproducible research
 authors:
   - name: Hélder Gonçalves Félix Traquinho
+    orcid: 0009-0002-7567-5654
     affiliation: "1"
 affiliations:
   - name: GEOLÍTHICA, Maputo, Mozambique

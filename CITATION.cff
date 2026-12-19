@@ -6,7 +6,8 @@ authors:
   - family-names: Traquinho
     given-names: "Hélder Gonçalves Félix"
     email: heltrakinho@gmail.com
-    affiliation: "GEOLÍTHICA, Mozambique"
+    orcid: "https://orcid.org/0009-0002-7567-5654"
+    affiliation: "GEOLÍTHICA, Maputo, Mozambique"
 repository-code: "https://github.com/geolithicamz-hub/geomoz"
 url: "https://geolithica.com"
 abstract: >-

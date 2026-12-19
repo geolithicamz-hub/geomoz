@@ -5,7 +5,8 @@ Version: 0.1.0
 Authors@R: c(
     person("Hélder Gonçalves Félix", "Traquinho",
            email = "heltrakinho@gmail.com",
-           role = c("aut", "cre")),
+           role = c("aut", "cre"),
+           comment = c(ORCID = "0009-0002-7567-5654")),
     person("Geolithica", role = c("cph", "fnd"))
 )
 Description: Provides easy access to geospatial data for Mozambique,
