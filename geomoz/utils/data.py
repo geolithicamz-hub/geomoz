@@ -2,9 +2,13 @@
 Data utilities for GeoMoz - Hugging Face integration
 """
 
+import hashlib
 import os
+from typing import Optional
 import warnings
 from pathlib import Path
+
+from ..catalog import DEFAULT_DATA_REVISION, get_catalog
 
 try:
     from huggingface_hub import hf_hub_download
@@ -33,40 +37,74 @@ def get_cache_dir() -> Path:
 CACHE_DIR = Path.home() / ".cache" / "geomoz"
 
 
+def compute_sha256(file_path: Path) -> str:
+    """Compute the SHA-256 hex digest of a local file."""
+    hasher = hashlib.sha256()
+    with open(file_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def verify_checksum(file_path: Path, filename: str) -> bool:
+    """Verify a downloaded GeoPackage against its registered SHA-256 digest.
+
+    Returns True when no reference hash is registered or when the digest matches.
+    Raises ``RuntimeError`` if a registered digest does not match.
+    """
+    catalog = get_catalog()
+    matched = catalog[catalog["filename"] == filename]
+    if len(matched) == 0:
+        return True
+    expected = matched.iloc[0].get("sha256")
+    if not expected:
+        return True
+    actual = compute_sha256(Path(file_path))
+    if actual.lower() != str(expected).lower():
+        raise RuntimeError(
+            f"SHA-256 checksum mismatch for '{filename}': "
+            f"expected {expected}, got {actual}."
+        )
+    return True
+
+
 def get_data_path(
     filename: str,
     repo_id: str = "geolithicamz/geomoz-data",
+    revision: Optional[str] = DEFAULT_DATA_REVISION,
     force_download: bool = False,
+    verify: bool = True,
 ) -> str:
     """
-    Get data path from Hugging Face with automatic download and cache-first reuse.
+    Get data path from Hugging Face with pinned revision, SHA-256 verification,
+    and offline-first cache reuse.
 
-    On first access, the dataset is downloaded from Hugging Face and cached
-    under ``~/.cache/geomoz`` (or ``GEOMOZ_CACHE_DIR``). Subsequent calls
-    resolve directly from the local cache with zero network requests, allowing
-    full offline use in field environments unless ``force_download=True``.
+    On first access, the dataset is downloaded from a pinned commit of the
+    Hugging Face repository (``DEFAULT_DATA_REVISION``) and cached under
+    ``~/.cache/geomoz`` (or ``GEOMOZ_CACHE_DIR``). Subsequent calls resolve
+    directly from the local cache with zero network requests unless
+    ``force_download=True``.
 
     Parameters
     ----------
     filename : str
         Name of the file to download (e.g., "province_2017.gpkg")
     repo_id : str, optional
-        Hugging Face repository ID. Default is "geolithicamz/geomoz-data"
+        Hugging Face repository ID. Default is "geolithicamz/geomoz-data".
+    revision : str, optional
+        Pinned git commit SHA or branch on Hugging Face for reproducible reads.
+        Defaults to ``DEFAULT_DATA_REVISION``.
     force_download : bool, optional
         If True, bypass the local cache and re-download from Hugging Face.
         Default is False.
+    verify : bool, optional
+        If True and ``revision == DEFAULT_DATA_REVISION``, verify the file's
+        SHA-256 checksum against the registered catalog digest. Default True.
 
     Returns
     -------
     str
         Local path to the cached or downloaded file
-
-    Raises
-    ------
-    ImportError
-        If huggingface_hub is not installed
-    RuntimeError
-        If the file cannot be downloaded from Hugging Face
     """
     if not HF_AVAILABLE:
         raise ImportError(
@@ -81,27 +119,31 @@ def get_data_path(
     # once a dataset has been downloaded at least once.
     if not force_download:
         try:
-            return hf_hub_download(
+            local_path = hf_hub_download(
                 repo_id=repo_id,
                 filename=filename,
                 repo_type="dataset",
+                revision=revision,
                 cache_dir=cache_dir,
                 local_files_only=True,
             )
+            if verify and revision == DEFAULT_DATA_REVISION:
+                verify_checksum(Path(local_path), filename)
+            return local_path
         except Exception:
             pass
 
     try:
-        # Download file from Hugging Face (downloads are resumed by default
-        # in recent huggingface_hub versions; the explicit flag was removed
-        # because it is deprecated).
         file_path = hf_hub_download(
             repo_id=repo_id,
             filename=filename,
             repo_type="dataset",
+            revision=revision,
             cache_dir=cache_dir,
             force_download=force_download,
         )
+        if verify and revision == DEFAULT_DATA_REVISION:
+            verify_checksum(Path(file_path), filename)
     except Exception as e:
         # Fallback robusto com mensagem clara
         error_msg = f"""

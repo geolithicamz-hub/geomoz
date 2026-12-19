@@ -698,3 +698,24 @@ def test_every_public_export_is_callable_and_importable():
     for name in geomoz.__all__:
         obj = getattr(geomoz, name)
         assert callable(obj), f"Export '{name}' is not callable"
+
+
+def test_pinned_revision_and_sha256_verification(tmp_path):
+    from geomoz.catalog import DEFAULT_DATA_REVISION, get_catalog
+    from geomoz.utils.data import compute_sha256, verify_checksum
+
+    assert len(DEFAULT_DATA_REVISION) == 40
+    cat = get_catalog()
+    assert cat["sha256"].notna().all()
+    assert cat.loc[cat["name"] == "geology", "source_crs"].iloc[0] == "EPSG:4130"
+
+    # Tampered file must fail registered SHA-256 verification
+    fake_file = tmp_path / "province_2017.gpkg"
+    fake_file.write_bytes(b"corrupted-geopackage-bytes")
+    assert len(compute_sha256(fake_file)) == 64
+
+    with pytest.raises(RuntimeError, match="SHA-256 checksum mismatch"):
+        verify_checksum(fake_file, "province_2017.gpkg")
+
+    # Unregistered filenames pass without raising
+    assert verify_checksum(fake_file, "custom_unregistered.gpkg") is True

@@ -16,6 +16,12 @@ e o projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 - Leitor local compatível com licenças restritivas `geomoz.load_wdpa(path, province=..., iucn_cat=..., desig_eng=...)`
   para bases oficiais WDPA / Protected Planet (UNEP-WCMC & IUCN), com citação automática via `geomoz.cite("wdpa")`.
 - Documentação expandida em inglês: `docs/tutorials-en.md` e `docs/data-provenance.md`.
+- Revisão fixa do dataset no Hugging Face (`DEFAULT_DATA_REVISION`) e verificação
+  criptográfica automática **SHA-256** (`verify_checksum`) para reprodutibilidade
+  exata bit-a-bit; resolução *offline-first* (`local_files_only=True`) para uso em campo.
+- Proveniência explícita de CRS original vs. harmonizado (`source_crs="EPSG:4130"`
+  para a geologia MIREME/DNGM → `EPSG:4326`) em `get_provenance()` e `docs/data-provenance.md`.
+- Removido ORCID fictício `0000-0000-0000-0000` em `R/DESCRIPTION`.
 - Pipeline reproduzível de limpeza topológica, normalização e empacotamento
   GeoPackage em `scripts/prepare_datasets.py`.
 - Cálculo de área rigoroso em `calculate_area(gdf, unit="km2", method="geodesic" | "utm")`:

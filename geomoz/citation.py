@@ -45,7 +45,17 @@ def get_provenance(dataset: str = "all") -> pd.DataFrame:
         ``source``, ``source_url``, and ``license``.
     """
     rows = _resolve_dataset_rows(dataset)
-    cols = ["name", "geography", "year", "crs", "source", "source_url", "license"]
+    cols = [
+        "name",
+        "geography",
+        "year",
+        "source_crs",
+        "crs",
+        "sha256",
+        "source",
+        "source_url",
+        "license",
+    ]
     return rows[cols].reset_index(drop=True)
 
 
