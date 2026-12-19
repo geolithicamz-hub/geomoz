@@ -33,12 +33,18 @@ def get_cache_dir() -> Path:
 CACHE_DIR = Path.home() / ".cache" / "geomoz"
 
 
-def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> str:
+def get_data_path(
+    filename: str,
+    repo_id: str = "geolithicamz/geomoz-data",
+    force_download: bool = False,
+) -> str:
     """
-    Get data path from Hugging Face with automatic download and caching
+    Get data path from Hugging Face with automatic download and cache-first reuse.
 
-    This function downloads geospatial data from Hugging Face datasets
-    and caches them locally for future use.
+    On first access, the dataset is downloaded from Hugging Face and cached
+    under ``~/.cache/geomoz`` (or ``GEOMOZ_CACHE_DIR``). Subsequent calls
+    resolve directly from the local cache with zero network requests, allowing
+    full offline use in field environments unless ``force_download=True``.
 
     Parameters
     ----------
@@ -46,30 +52,21 @@ def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> s
         Name of the file to download (e.g., "province_2017.gpkg")
     repo_id : str, optional
         Hugging Face repository ID. Default is "geolithicamz/geomoz-data"
+    force_download : bool, optional
+        If True, bypass the local cache and re-download from Hugging Face.
+        Default is False.
 
     Returns
     -------
     str
-        Local path to the downloaded file
+        Local path to the cached or downloaded file
 
     Raises
     ------
     ImportError
         If huggingface_hub is not installed
-    FileNotFoundError
+    RuntimeError
         If the file cannot be downloaded from Hugging Face
-
-    Examples
-    --------
-    >>> from geomoz.utils.data import get_data_path
-    >>>
-    >>> # Get path to province data
-    >>> province_path = get_data_path("province_2017.gpkg")
-    >>> print(f"Province data: {province_path}")
-    >>>
-    >>> # Get path to geology data
-    >>> geology_path = get_data_path("geology_2006.gpkg")
-    >>> print(f"Geology data: {geology_path}")
     """
     if not HF_AVAILABLE:
         raise ImportError(
@@ -77,11 +74,24 @@ def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> s
             "Install with: pip install huggingface_hub"
         )
 
-    try:
-        cache_dir = get_cache_dir()
-        # Create cache directory if it doesn't exist
-        cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = get_cache_dir()
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
+    # Cache-first lookup: zero network round-trip and full offline support
+    # once a dataset has been downloaded at least once.
+    if not force_download:
+        try:
+            return hf_hub_download(
+                repo_id=repo_id,
+                filename=filename,
+                repo_type="dataset",
+                cache_dir=cache_dir,
+                local_files_only=True,
+            )
+        except Exception:
+            pass
+
+    try:
         # Download file from Hugging Face (downloads are resumed by default
         # in recent huggingface_hub versions; the explicit flag was removed
         # because it is deprecated).
@@ -90,6 +100,7 @@ def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> s
             filename=filename,
             repo_type="dataset",
             cache_dir=cache_dir,
+            force_download=force_download,
         )
     except Exception as e:
         # Fallback robusto com mensagem clara
