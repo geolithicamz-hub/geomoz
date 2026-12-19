@@ -1,22 +1,36 @@
 """
-GeoMoz - Pacote de dados geográficos de Moçambique
+GeoMoz — Geospatial Data Library for Mozambique.
 
-Similar ao geobr (Brasil), mas focado em dados geográficos de Moçambique.
-Fornece acesso fácil a dados de províncias, distritos, e outras divisões administrativas.
+Inspired by ``geobr`` (Brazil), GeoMoz provides programmatic access to
+Mozambique's administrative boundaries (provinces, districts, administrative
+posts, and villages), national geological mapping (MIREME / DNGM),
+cross-UTM-zone spatial utilities, and reproducible dataset provenance.
 """
 
-__version__ = "0.1.4"
-__author__ = "Hélder Gonçalves Félix Traquinho - Chief Executive Officer da Geolithica"
+__version__ = "0.2.0"
+__author__ = "Hélder Gonçalves Félix Traquinho"
 
-# Import all read functions following geobr pattern
+# Dataset reader functions
 from .read_province import read_province
 from .read_district import read_district
 from .read_admin_post import read_admin_post
 from .read_village import read_village
 from .read_geology import read_geology
-from .list_geomoz import list_geomoz, list_available_geographies, list_available_years, get_dataset_info
 
-# Import spatial functions
+# Metadata and provenance/citation functions
+from .list_geomoz import (
+    list_geomoz,
+    list_available_geographies,
+    list_available_years,
+    get_dataset_info,
+)
+from .citation import (
+    cite_dataset,
+    cite_geomoz,
+    get_dataset_provenance,
+)
+
+# Spatial relationship and area calculation functions
 from .spatial import (
     link_district_province,
     link_village_district,
@@ -26,7 +40,7 @@ from .spatial import (
     geology_by_admin_post,
     geology_by_area,
     get_hierarchical_data,
-    calculate_area
+    calculate_area,
 )
 
 # Plotting utilities are imported lazily so that the core package works
@@ -73,22 +87,14 @@ __all__ = [
     "read_admin_post",
     "read_village",
     "read_geology",
-
-    # List functions
+    # Metadata, provenance, and citation functions
     "list_geomoz",
     "list_available_geographies",
     "list_available_years",
     "get_dataset_info",
-
-    # Plot utilities
-    "plot_provinces",
-    "plot_districts_by_province",
-    "plot_administrative_hierarchy",
-    "plot_villages_with_names",
-    "plot_geology_by_area",
-    "create_comparison_plot",
-    "quick_map",
-
+    "cite_dataset",
+    "cite_geomoz",
+    "get_dataset_provenance",
     # Spatial functions
     "link_district_province",
     "link_village_district",
@@ -99,7 +105,6 @@ __all__ = [
     "geology_by_area",
     "get_hierarchical_data",
     "calculate_area",
-
     # Plot utilities (lazily imported)
     "plot_provinces",
     "plot_districts_by_province",

@@ -1,234 +1,248 @@
 """
-Legacy utility functions for GeoMoz
-Maintained for backward compatibility
+Dataset metadata, provenance records, and utility helpers for GeoMoz.
 """
+
+from typing import Optional
 
 import geopandas as gpd
 import pandas as pd
-from pathlib import Path
 
 
 def load_metadata() -> pd.DataFrame:
-    """
-    Load metadata for GeoMoz datasets
+    """Load canonical metadata and provenance records for GeoMoz datasets.
 
     Returns
     -------
-    pd.DataFrame
-        DataFrame containing metadata information
+    pandas.DataFrame
+        Table describing every built-in dataset, including ``name``,
+        ``function``, ``geography``, ``filename``, ``year``, ``crs``,
+        ``source``, ``source_url``, ``license``, ``citation_apa``, and
+        ``citation_bibtex``.
     """
-    # Basic metadata for available datasets
-    metadata = pd.DataFrame([
-        {
-            'name': 'province',
-            'function': 'read_province',
-            'geography': 'Province',
-            'filename': 'province_2017.gpkg',
-            'year': 2017,
-            'code_column': 'CodProv',
-            'name_column': 'Provincia',
-            'source': 'INE Moçambique',
-            'description': 'Provincial boundaries of Mozambique'
-        },
-        {
-            'name': 'district',
-            'function': 'read_district',
-            'geography': 'District',
-            'filename': 'district_2017.gpkg',
-            'year': 2017,
-            'code_column': 'CodDist',
-            'name_column': 'Distrito',
-            'source': 'INE Moçambique',
-            'description': 'District boundaries of Mozambique'
-        },
-        {
-            'name': 'admin_post',
-            'function': 'read_admin_post',
-            'geography': 'Administrative Post',
-            'filename': 'adminpost_2017.gpkg',
-            'year': 2017,
-            'code_column': 'CodPosto',
-            'name_column': 'Posto',
-            'source': 'INE Moçambique',
-            'description': 'Administrative post boundaries of Mozambique'
-        },
-        {
-            'name': 'village',
-            'function': 'read_village',
-            'geography': 'Village',
-            'filename': 'village_2017.gpkg',
-            'year': 2017,
-            'code_column': 'CodPov',
-            'name_column': 'Povoacao',
-            'source': 'INE Moçambique',
-            'description': 'Village boundaries of Mozambique'
-        },
-        {
-            'name': 'geology',
-            'function': 'read_geology',
-            'geography': 'Geology',
-            'filename': 'geology_2006.gpkg',
-            'year': 2006,
-            'code_column': 'code2006',
-            'name_column': 'Legend',
-            'source': 'Conselho Nacional de Geologia (DNGM)',
-            'description': 'Geological units of Mozambique'
-        }
-    ])
+    metadata = pd.DataFrame(
+        [
+            {
+                "name": "province",
+                "function": "read_province",
+                "geography": "Province",
+                "filename": "province_2017.gpkg",
+                "year": 2017,
+                "crs": "EPSG:4326",
+                "code_column": "CodProv",
+                "name_column": "Provincia",
+                "source": "Instituto Nacional de Estatística (INE), Moçambique",
+                "source_url": "https://www.ine.gov.mz/",
+                "license": "Public institutional data — attribution required",
+                "description": "Provincial boundaries of Mozambique (11 provinces)",
+                "citation_apa": (
+                    "Instituto Nacional de Estatística (INE). (2017). "
+                    "Divisão Político-Administrativa de Moçambique — Províncias "
+                    "[Dataset]. Maputo: INE Moçambique. https://www.ine.gov.mz/"
+                ),
+                "citation_bibtex": (
+                    "@misc{ine_mozambique_province_2017,\n"
+                    "  author       = {{Instituto Nacional de Estat{\\'\\i}stica (INE)}},\n"
+                    "  title        = {{Divis{\\~a}o Pol{\\'\\i}tico-Administrativa de Mo{\\c{c}}ambique -- Prov{\\'\\i}ncias}},\n"
+                    "  year         = {2017},\n"
+                    "  publisher    = {INE Mo{\\c{c}}ambique},\n"
+                    "  url          = {https://www.ine.gov.mz/},\n"
+                    "  note         = {Accessed via GeoMoz (EPSG:4326)}\n"
+                    "}"
+                ),
+            },
+            {
+                "name": "district",
+                "function": "read_district",
+                "geography": "District",
+                "filename": "district_2017.gpkg",
+                "year": 2017,
+                "crs": "EPSG:4326",
+                "code_column": "CodDist",
+                "name_column": "Distrito",
+                "source": "Instituto Nacional de Estatística (INE), Moçambique",
+                "source_url": "https://www.ine.gov.mz/",
+                "license": "Public institutional data — attribution required",
+                "description": "District boundaries of Mozambique (161 districts)",
+                "citation_apa": (
+                    "Instituto Nacional de Estatística (INE). (2017). "
+                    "Divisão Político-Administrativa de Moçambique — Distritos "
+                    "[Dataset]. Maputo: INE Moçambique. https://www.ine.gov.mz/"
+                ),
+                "citation_bibtex": (
+                    "@misc{ine_mozambique_district_2017,\n"
+                    "  author       = {{Instituto Nacional de Estat{\\'\\i}stica (INE)}},\n"
+                    "  title        = {{Divis{\\~a}o Pol{\\'\\i}tico-Administrativa de Mo{\\c{c}}ambique -- Distritos}},\n"
+                    "  year         = {2017},\n"
+                    "  publisher    = {INE Mo{\\c{c}}ambique},\n"
+                    "  url          = {https://www.ine.gov.mz/},\n"
+                    "  note         = {Accessed via GeoMoz (EPSG:4326)}\n"
+                    "}"
+                ),
+            },
+            {
+                "name": "admin_post",
+                "function": "read_admin_post",
+                "geography": "Administrative Post",
+                "filename": "adminpost_2017.gpkg",
+                "year": 2017,
+                "crs": "EPSG:4326",
+                "code_column": "CodPosto",
+                "name_column": "Posto",
+                "source": "Instituto Nacional de Estatística (INE), Moçambique",
+                "source_url": "https://www.ine.gov.mz/",
+                "license": "Public institutional data — attribution required",
+                "description": (
+                    "Administrative post boundaries of Mozambique (459 posts)"
+                ),
+                "citation_apa": (
+                    "Instituto Nacional de Estatística (INE). (2017). "
+                    "Divisão Político-Administrativa de Moçambique — Postos "
+                    "Administrativos [Dataset]. Maputo: INE Moçambique. "
+                    "https://www.ine.gov.mz/"
+                ),
+                "citation_bibtex": (
+                    "@misc{ine_mozambique_adminpost_2017,\n"
+                    "  author       = {{Instituto Nacional de Estat{\\'\\i}stica (INE)}},\n"
+                    "  title        = {{Divis{\\~a}o Pol{\\'\\i}tico-Administrativa de Mo{\\c{c}}ambique -- Postos Administrativos}},\n"
+                    "  year         = {2017},\n"
+                    "  publisher    = {INE Mo{\\c{c}}ambique},\n"
+                    "  url          = {https://www.ine.gov.mz/},\n"
+                    "  note         = {Accessed via GeoMoz (EPSG:4326)}\n"
+                    "}"
+                ),
+            },
+            {
+                "name": "village",
+                "function": "read_village",
+                "geography": "Village",
+                "filename": "village_2017.gpkg",
+                "year": 2017,
+                "crs": "EPSG:4326",
+                "code_column": "CodPov",
+                "name_column": "Povoacao",
+                "source": "Instituto Nacional de Estatística (INE), Moçambique",
+                "source_url": "https://www.ine.gov.mz/",
+                "license": "Public institutional data — attribution required",
+                "description": (
+                    "Village and settlement locations of Mozambique (~11,524 records)"
+                ),
+                "citation_apa": (
+                    "Instituto Nacional de Estatística (INE). (2017). "
+                    "Povoações e Aldeias de Moçambique [Dataset]. "
+                    "Maputo: INE Moçambique. https://www.ine.gov.mz/"
+                ),
+                "citation_bibtex": (
+                    "@misc{ine_mozambique_village_2017,\n"
+                    "  author       = {{Instituto Nacional de Estat{\\'\\i}stica (INE)}},\n"
+                    "  title        = {{Povoa{\\c{c}}{\\~o}es e Aldeias de Mo{\\c{c}}ambique}},\n"
+                    "  year         = {2017},\n"
+                    "  publisher    = {INE Mo{\\c{c}}ambique},\n"
+                    "  url          = {https://www.ine.gov.mz/},\n"
+                    "  note         = {Accessed via GeoMoz (EPSG:4326)}\n"
+                    "}"
+                ),
+            },
+            {
+                "name": "geology",
+                "function": "read_geology",
+                "geography": "Geology",
+                "filename": "geology_2006.gpkg",
+                "year": 2006,
+                "crs": "EPSG:4326",
+                "code_column": "code2006",
+                "name_column": "Legend",
+                "source": (
+                    "Ministério dos Recursos Minerais e Energia (MIREME) / "
+                    "Direcção Nacional de Geologia e Minas (DNGM), Moçambique"
+                ),
+                "source_url": "https://mis.mireme.gov.mz/",
+                "license": "Public institutional data — attribution required",
+                "description": (
+                    "National geological units and lithostratigraphy of Mozambique"
+                ),
+                "citation_apa": (
+                    "Ministério dos Recursos Minerais e Energia (MIREME) / "
+                    "Direcção Nacional de Geologia e Minas (DNGM). (2006). "
+                    "Carta Geológica de Moçambique [Dataset]. Mineral Information "
+                    "System (MIS). https://mis.mireme.gov.mz/"
+                ),
+                "citation_bibtex": (
+                    "@misc{mireme_dngm_geology_2006,\n"
+                    "  author       = {{Minist{\\'e}rio dos Recursos Minerais e Energia (MIREME) / Direc{\\c{c}}{\\~a}o Nacional de Geologia e Minas (DNGM)}},\n"
+                    "  title        = {{Carta Geol{\\'o}gica de Mo{\\c{c}}ambique}},\n"
+                    "  year         = {2006},\n"
+                    "  publisher    = {Mineral Information System (MIS), MIREME},\n"
+                    "  url          = {https://mis.mireme.gov.mz/},\n"
+                    "  note         = {Accessed via GeoMoz (EPSG:4326)}\n"
+                    "}"
+                ),
+            },
+        ]
+    )
 
     return metadata
 
 
-def select_metadata(data_type: str, year: int = None, simplified: bool = True) -> pd.Series:
-    """
-    Select metadata for a specific data type
-
-    Parameters
-    ----------
-    data_type : str
-        Type of data (province, district, admin_post, village, geology)
-    year : int, optional
-        Year of the data
-    simplified : bool, optional
-        Whether to use simplified boundaries
-
-    Returns
-    -------
-    pd.Series
-        Metadata for the specified data type
-    """
+def select_metadata(
+    data_type: str, year: Optional[int] = None, simplified: bool = True
+) -> pd.Series:
+    """Select metadata row for a specific dataset type."""
     metadata = load_metadata()
 
-    # Filter by data type
-    if data_type not in metadata['name'].values:
+    if data_type not in metadata["name"].values:
         raise ValueError(f"Unknown data type: {data_type}")
 
-    row = metadata[metadata['name'] == data_type].iloc[0]
+    row = metadata[metadata["name"] == data_type].iloc[0]
 
-    # Apply year filter if specified
-    if year is not None and row['year'] != year:
+    if year is not None and row["year"] != year:
         raise ValueError(f"Year {year} not available for {data_type}")
 
     return row
 
 
-def download_gpkg(metadata: pd.Series, code: str = None) -> 'gpd.GeoDataFrame':
-    """
-    Download and load geopackage file
-
-    Parameters
-    ----------
-    metadata : pd.Series
-        Metadata information
-    code : str, optional
-        Specific code to filter
-
-    Returns
-    -------
-    geopandas.GeoDataFrame
-        Loaded geodataframe
-    """
-    try:
-        import geopandas as gpd
-    except ImportError:
-        raise ImportError("geopandas is required but not installed")
-
-    # Use new data path function
+def download_gpkg(metadata: pd.Series, code: Optional[str] = None) -> gpd.GeoDataFrame:
+    """Download and load a GeoPackage dataset described by ``metadata``."""
     from .data import get_data_path
 
-    # Get data path from Hugging Face
-    data_path = get_data_path(metadata['filename'])
-
-    # Load the geopackage
+    data_path = get_data_path(metadata["filename"])
     gdf = gpd.read_file(data_path)
 
-    # Apply code filter if specified
     if code is not None:
-        code_col = metadata['code_column']
+        code_col = metadata["code_column"]
         if code_col in gdf.columns:
-            gdf = gdf[gdf[code_col] == code]
+            gdf = gdf[gdf[code_col].astype(str) == str(code)]
 
     return gdf
 
 
 def validate_code(code: str, metadata: pd.Series) -> str:
-    """
-    Validate and format code
-
-    Parameters
-    ----------
-    code : str
-        Code to validate
-    metadata : pd.Series
-        Metadata information
-
-    Returns
-    -------
-    str
-        Validated and formatted code
-    """
-    if metadata['name'] in ['province', 'district', 'admin_post']:
-        return str(code).zfill(2)
-    elif metadata['name'] == 'village':
-        return str(code).zfill(3)
-    else:
-        return str(code)
+    """Validate and zero-pad a numeric dataset code."""
+    code_str = str(code).strip()
+    if not code_str.isdigit():
+        return code_str
+    if metadata["name"] in ("province", "district", "admin_post"):
+        return code_str.zfill(2)
+    if metadata["name"] == "village":
+        return code_str.zfill(3)
+    return code_str
 
 
 def validate_name(name: str, metadata: pd.Series) -> str:
-    """
-    Validate name
-
-    Parameters
-    ----------
-    name : str
-        Name to validate
-    metadata : pd.Series
-        Metadata information
-
-    Returns
-    -------
-    str
-        Validated name
-    """
-    return str(name)
+    """Validate a dataset feature name as a stripped string."""
+    return str(name).strip()
 
 
-def advanced_download_gpkg(metadata: pd.Series, **filters) -> 'gpd.GeoDataFrame':
-    """
-    Download and filter geopackage file with advanced filters
-
-    Parameters
-    ----------
-    metadata : pd.Series
-        Metadata information
-    **filters : dict
-        Dictionary of column filters
-
-    Returns
-    -------
-    geopandas.GeoDataFrame
-        Filtered geodataframe
-    """
-    try:
-        import geopandas as gpd
-    except ImportError:
-        raise ImportError("geopandas is required but not installed")
-
-    # Use new data path function
+def advanced_download_gpkg(metadata: pd.Series, **filters) -> gpd.GeoDataFrame:
+    """Download and filter a GeoPackage dataset using column keyword filters."""
     from .data import get_data_path
 
-    # Get data path from Hugging Face
-    data_path = get_data_path(metadata['filename'])
-
-    # Load the geopackage
+    data_path = get_data_path(metadata["filename"])
     gdf = gpd.read_file(data_path)
 
-    # Apply filters
     for column, value in filters.items():
         if column in gdf.columns and value is not None:
             if isinstance(value, str):
-                mask = gdf[column].str.lower() == value.lower()
+                mask = gdf[column].astype(str).str.lower() == value.lower()
             else:
                 mask = gdf[column] == value
             gdf = gdf[mask]
