@@ -1,114 +1,102 @@
 """
-Read district data for Mozambique
+Read district boundary data for Mozambique.
 """
 
-import geopandas as gpd
 from typing import Optional, Union
 
+import geopandas as gpd
+
+from .read_province import _match_code
 from .utils.data import get_data_path
+
+_AVAILABLE_YEARS = (2017,)
 
 
 def read_district(
     code_district: Union[str, int] = "all",
-    name_district: str = None,
+    name_district: Optional[str] = None,
     year: int = 2017,
     simplified: bool = True,
-    verbose: bool = False
+    simplify_tolerance: Optional[float] = None,
+    verbose: bool = False,
 ) -> gpd.GeoDataFrame:
-    """
-    Download shapefiles of Mozambican districts as geopandas objects.
+    """Download and load Mozambican district boundaries as a GeoDataFrame.
 
-    Data using Geodetic reference system "WGS 84" and CRS EPSG:4326
-    Data is automatically downloaded from Hugging Face and cached locally.
+    Data use the WGS 84 geodetic reference system (``EPSG:4326``), are
+    automatically downloaded from Hugging Face, and are cached locally.
 
     Parameters
     ----------
     code_district : str or int, optional
-        The code of a district.
-        If code_district="all", all districts will be loaded (Default).
+        District code. Use ``"all"`` (default) to load all 161 districts.
     name_district : str, optional
-        The name of a district (e.g., "Lichinga"). Use this instead of code_district
-        to search by name. Case insensitive.
+        District name (e.g., ``"Lichinga"``). Case-insensitive. Mutually
+        exclusive with ``code_district``.
     year : int, optional
-        Year of the data. Default is 2017.
+        Reference year of the dataset. Available years: ``2017`` (default).
     simplified : bool, optional
-        Whether to use simplified boundaries. Default is True.
+        Retained for ``geobr`` API compatibility. Pass ``simplify_tolerance``
+        for on-the-fly topology-preserving simplification.
+    simplify_tolerance : float, optional
+        Optional geometry simplification tolerance in CRS units (degrees).
     verbose : bool, optional
-        Whether to print progress information. Default is False.
+        Print progress diagnostics. Default ``False``.
 
     Returns
     -------
-    gpd.GeoDataFrame
-        Geodataframe containing district data with columns:
-        - CodDist: District code
-        - Distrito: District name
-        - CodProv: Province code
-        - Provincia: Province name
-        - geometry: Polygon geometries
-
-    Examples
-    --------
-    >>> from geomoz import read_district
-    >>>
-    >>> # Load all districts
-    >>> districts = read_district()
-    >>>
-    >>> # Load specific district by code
-    >>> lichinga = read_district(code_district="01")
-    >>>
-    >>> # Load specific district by name
-    >>> lichinga = read_district(name_district="Lichinga")
-    >>>
-    >>> # Load with verbose output
-    >>> districts = read_district(verbose=True)
+    geopandas.GeoDataFrame
+        District boundaries with columns ``CodDist``, ``Distrito``,
+        ``CodProv``, ``Provincia``, and ``geometry``.
     """
-
-    # Validate input parameters
     if code_district != "all" and name_district is not None:
-        raise ValueError("Cannot specify both code_district and name_district. Use one or the other.")
+        raise ValueError(
+            "Cannot specify both code_district and name_district. Use one or the other."
+        )
 
-    # Get data path from Hugging Face
-    filename = "district_2017.gpkg"
+    if year not in _AVAILABLE_YEARS:
+        raise ValueError(
+            f"Year {year} is not available for district data. "
+            f"Available years: {list(_AVAILABLE_YEARS)}"
+        )
+
+    if simplify_tolerance is not None and simplify_tolerance <= 0:
+        raise ValueError("simplify_tolerance must be a positive number.")
+
+    filename = f"district_{year}.gpkg"
 
     if verbose:
         print(f"Loading district data from Hugging Face: {filename}")
 
     try:
-        # Download and load data from Hugging Face
         data_path = get_data_path(filename)
-
         if verbose:
             print(f"Data loaded from: {data_path}")
-
         gdf = gpd.read_file(data_path)
+    except Exception as exc:
+        raise RuntimeError(f"Failed to load district data: {exc}") from exc
 
-    except Exception as e:
-        raise RuntimeError(f"Failed to load district data: {str(e)}")
-
-    # Apply filters
     if code_district != "all":
-        # Filter by code
-        if isinstance(code_district, str):
-            code_district = code_district.zfill(2)  # Ensure 2-digit format
-
-        gdf = gdf[gdf['CodDist'] == str(code_district)]
-
+        gdf = gdf[_match_code(gdf["CodDist"], code_district, pad=2)]
         if verbose:
             print(f"Filtered to district code: {code_district}")
-
     elif name_district is not None:
-        # Filter by name (case insensitive)
-        mask = gdf['Distrito'].str.lower() == name_district.lower()
+        mask = gdf["Distrito"].astype(str).str.lower() == name_district.lower()
         gdf = gdf[mask]
-
         if verbose:
             print(f"Filtered to district name: {name_district}")
 
-    # Validate results
     if len(gdf) == 0:
         if code_district != "all":
             raise ValueError(f"No district found with code: {code_district}")
-        elif name_district is not None:
+        if name_district is not None:
             raise ValueError(f"No district found with name: {name_district}")
 
-    return gdf.reset_index(drop=True)
+    gdf = gdf.reset_index(drop=True)
+
+    if simplify_tolerance is not None:
+        gdf = gdf.copy()
+        gdf["geometry"] = gdf.geometry.simplify(
+            simplify_tolerance, preserve_topology=True
+        )
+
+    return gdf

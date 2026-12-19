@@ -2,6 +2,7 @@
 Data utilities for GeoMoz - Hugging Face integration
 """
 
+import os
 import warnings
 from pathlib import Path
 
@@ -16,7 +17,19 @@ except ImportError:
     )
 
 
-# Cache directory for GeoMoz data
+def get_cache_dir() -> Path:
+    """Return the active GeoMoz cache directory.
+
+    Honors the ``GEOMOZ_CACHE_DIR`` environment variable when set,
+    otherwise defaults to ``~/.cache/geomoz``.
+    """
+    env_dir = os.environ.get("GEOMOZ_CACHE_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser()
+    return CACHE_DIR
+
+
+# Default cache directory for GeoMoz data
 CACHE_DIR = Path.home() / ".cache" / "geomoz"
 
 
@@ -65,8 +78,9 @@ def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> s
         )
 
     try:
+        cache_dir = get_cache_dir()
         # Create cache directory if it doesn't exist
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cache_dir.mkdir(parents=True, exist_ok=True)
 
         # Download file from Hugging Face (downloads are resumed by default
         # in recent huggingface_hub versions; the explicit flag was removed
@@ -75,7 +89,7 @@ def get_data_path(filename: str, repo_id: str = "geolithicamz/geomoz-data") -> s
             repo_id=repo_id,
             filename=filename,
             repo_type="dataset",
-            cache_dir=CACHE_DIR,
+            cache_dir=cache_dir,
         )
     except Exception as e:
         # Fallback robusto com mensagem clara
@@ -169,10 +183,11 @@ def clear_cache() -> None:
     >>> print("Cache cleared")
     """
     try:
-        if CACHE_DIR.exists():
+        cache_dir = get_cache_dir()
+        if cache_dir.exists():
             import shutil
-            shutil.rmtree(CACHE_DIR)
-            print(f"GeoMoz cache cleared: {CACHE_DIR}")
+            shutil.rmtree(cache_dir)
+            print(f"GeoMoz cache cleared: {cache_dir}")
         else:
             print("No cache directory found")
     except Exception as e:
@@ -195,23 +210,23 @@ def get_cache_info() -> dict:
     >>> print(f"Cache size: {info['size_mb']:.2f} MB")
     >>> print(f"Cached files: {info['file_count']}")
     """
+    cache_dir = get_cache_dir()
     info = {
-        'cache_dir': str(CACHE_DIR),
-        'exists': CACHE_DIR.exists(),
+        'cache_dir': str(cache_dir),
+        'exists': cache_dir.exists(),
         'size_bytes': 0,
         'size_mb': 0.0,
         'file_count': 0,
         'files': []
     }
 
-    if CACHE_DIR.exists():
+    if cache_dir.exists():
         try:
-            import os
             total_size = 0
             file_count = 0
             files = []
 
-            for root, _dirs, filenames in os.walk(CACHE_DIR):
+            for root, _dirs, filenames in os.walk(cache_dir):
                 for filename in filenames:
                     if filename.endswith('.gpkg'):
                         file_path = Path(root) / filename
